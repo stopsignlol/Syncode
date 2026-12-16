@@ -1,0 +1,1442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SynCode · Syntax.rip Harness</title>
+<style>
+  :root{
+    --bg:#0c0d10;
+    --side:#111216;
+    --surface:#16171c;
+    --surface2:#1c1e24;
+    --soft:rgba(255,255,255,.045);
+    --soft2:rgba(255,255,255,.08);
+    --line:rgba(255,255,255,.068);
+    --line2:rgba(255,255,255,.13);
+    --text:#f2f3f5;
+    --text2:#b4b7c2;
+    --dim:#767985;
+    --cyan:#18c8ff;
+    --blue:#2b7fff;
+    --violet:#8342ff;
+    --magenta:#f03284;
+    --amber:#f5b014;
+    --green:#2ec96b;
+    --red:#ef4444;
+    --sans:"SF Pro Text","Segoe UI",system-ui,-apple-system,sans-serif;
+    --mono:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;height:100dvh;overflow:hidden;
+    background:var(--bg);color:var(--text);
+    font:14px/1.6 var(--sans);
+    -webkit-font-smoothing:antialiased;
+    display:grid;grid-template-columns:256px minmax(0,1fr) 372px;
+  }
+  ::-webkit-scrollbar{width:5px;height:5px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.11);border-radius:99px}
+
+  aside.side{
+    background:var(--side);border-right:1px solid var(--line);
+    padding:15px 12px 13px;display:flex;flex-direction:column;gap:11px;
+    overflow:auto;user-select:none;
+  }
+  .brand{display:flex;align-items:center;gap:10px;padding:2px 6px 4px}
+  .brand-word{font-size:15.5px;font-weight:700;letter-spacing:-.025em;color:#fff}
+  .pill{font-size:10.5px;font-weight:650;padding:2px 8px;border-radius:999px;background:rgba(131,66,255,.18);color:#c4b5fd}
+  .sec{font-size:10.5px;font-weight:650;letter-spacing:.08em;color:var(--dim);text-transform:uppercase;padding:0 6px}
+  .modes{display:grid;gap:3px}
+  .nav-btn{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    width:100%;height:34px;padding:0 11px;border-radius:10px;border:1px solid transparent;
+    background:transparent;color:var(--text2);font:500 13px var(--sans);cursor:pointer;
+    transition:background .12s,color .12s,border-color .12s;
+  }
+  .nav-btn:hover{background:var(--soft);color:#fff}
+  .nav-btn[data-active="true"]{background:var(--soft2);border-color:var(--line2);color:#fff}
+  .dot-tag{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+
+  .ctrl-group{display:grid;gap:6px;padding:0 4px}
+  select,input[type="text"],textarea{
+    background:var(--surface);border:1px solid var(--line2);border-radius:10px;
+    color:var(--text);font:12.5px var(--sans);padding:7px 10px;outline:none;width:100%;
+  }
+  select:focus,input[type="text"]:focus,textarea:focus{border-color:var(--cyan)}
+
+  .perm-row{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .perm-btn{
+    padding:7px 8px;border-radius:10px;border:1px solid var(--line);
+    background:var(--surface);color:var(--text2);font:600 12px var(--sans);cursor:pointer;
+  }
+  .perm-btn[data-active="true"][data-perm="ask"]{border-color:rgba(245,176,20,.65);background:rgba(245,176,20,.14);color:var(--amber)}
+  .perm-btn[data-active="true"][data-perm="turbo"]{border-color:rgba(46,201,107,.55);background:rgba(46,201,107,.13);color:var(--green)}
+
+  .card{
+    padding:10px 12px;border-radius:12px;background:var(--surface);
+    border:1px solid var(--line);font-size:12px;color:var(--text2);display:grid;gap:4px;
+  }
+  .card strong{color:#fff;font-size:12.5px;font-weight:600}
+  .card code{font:11.5px var(--mono);color:var(--cyan);overflow-wrap:anywhere}
+  .side-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:4px}
+
+  /* Main stage */
+  main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+  .topbar{
+    height:52px;padding:0 18px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;
+  }
+  .crumb{display:flex;align-items:center;gap:7px;min-width:0;font-size:13px;color:var(--dim)}
+  .crumb b{color:#fff;font-weight:600}
+  .chip{
+    display:inline-flex;align-items:center;gap:5px;height:25px;padding:0 9px;border-radius:999px;
+    background:var(--soft);border:1px solid var(--line);font:11.5px var(--mono);color:var(--text2);
+  }
+  .chip.cyan{color:var(--cyan);border-color:rgba(24,200,255,.32)}
+  .chip.amber{color:var(--amber);border-color:rgba(245,176,20,.38)}
+  .chip.green{color:var(--green);border-color:rgba(46,201,107,.38)}
+  .chip.magenta{color:var(--magenta);border-color:rgba(240,50,132,.4)}
+  .top-actions{display:flex;align-items:center;gap:7px}
+  .ghost-btn{
+    height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);
+    background:var(--soft);color:var(--text2);font:500 12px var(--sans);cursor:pointer;
+  }
+  .ghost-btn:hover{background:var(--soft2);color:#fff}
+
+  .stream{flex:1;overflow:auto;padding:24px 24px 16px}
+  .col{max-width:780px;margin:0 auto;display:grid;gap:12px;align-content:start}
+  .welcome{margin:56px auto 0;max-width:580px;text-align:center}
+  .welcome h2{margin:10px 0 6px;font-size:21px;letter-spacing:-.025em}
+  .welcome p{margin:0 0 20px;color:var(--dim);font-size:13.5px}
+  .quick-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .quick-pill{
+    padding:8px 14px;border-radius:999px;background:var(--soft);border:1px solid var(--line);
+    color:var(--text2);font:12.5px var(--sans);cursor:pointer;transition:.12s;
+  }
+  .quick-pill:hover{background:var(--soft2);border-color:var(--line2);color:#fff}
+
+  .msg{
+    padding:13px 16px;border-radius:14px;background:var(--surface);
+    border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;
+  }
+  .msg.user{background:rgba(131,66,255,.11);border-color:rgba(131,66,255,.32)}
+  .msg small{display:block;color:var(--dim);font:600 11px var(--mono);margin-bottom:5px}
+
+  .approval-bar{
+    margin:0 20px 10px;padding:13px 15px;border-radius:14px;
+    background:rgba(245,176,20,.08);border:1px solid rgba(245,176,20,.45);
+    display:none;gap:10px;
+  }
+  .approval-bar.show{display:grid}
+  .approval-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:650;color:var(--amber)}
+  .approval-args{
+    margin:0;padding:8px 10px;border-radius:9px;background:rgba(0,0,0,.35);
+    font:11.5px/1.45 var(--mono);color:var(--text2);max-height:140px;overflow:auto;
+  }
+  .approval-btns{display:flex;gap:8px}
+  .btn-primary{
+    padding:7px 14px;border-radius:9px;border:0;background:var(--green);
+    color:#07130b;font:650 12.5px var(--sans);cursor:pointer;
+  }
+  .btn-blue{
+    padding:7px 14px;border-radius:9px;border:0;background:var(--blue);
+    color:#fff;font:650 12.5px var(--sans);cursor:pointer;
+  }
+  .btn-danger{
+    padding:7px 14px;border-radius:9px;border:1px solid rgba(240,50,132,.5);
+    background:rgba(240,50,132,.14);color:#ff7eb3;font:650 12.5px var(--sans);cursor:pointer;
+  }
+
+  footer{padding:10px 20px 16px;border-top:1px solid var(--line);flex-shrink:0}
+  .composer-wrap{max-width:780px;margin:0 auto;display:grid;gap:7px}
+  .composer{
+    display:flex;align-items:flex-end;gap:10px;background:var(--surface);
+    border:1px solid var(--line2);border-radius:16px;padding:10px 12px;
+  }
+  .composer textarea{
+    flex:1;background:transparent;border:0;padding:2px 4px;resize:none;
+    color:#fff;font:14px/1.5 var(--sans);max-height:160px;
+  }
+  .send{
+    height:34px;padding:0 16px;border-radius:10px;border:0;
+    background:var(--violet);color:#fff;font:600 13px var(--sans);cursor:pointer;flex-shrink:0;
+  }
+  .send:disabled{opacity:.45;cursor:not-allowed}
+  .foot-meta{display:flex;justify-content:space-between;font:11.5px var(--mono);color:var(--dim);padding:0 4px}
+
+  /* Right Inspector Drawer */
+  aside.right{
+    background:var(--side);border-left:1px solid var(--line);
+    padding:13px 12px;display:flex;flex-direction:column;gap:12px;overflow:hidden;
+  }
+  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .tabs button{
+    padding:7px 4px;border-radius:9px;border:1px solid var(--line);
+    background:var(--surface);color:var(--text2);font:600 11.5px var(--sans);cursor:pointer;
+  }
+  .tabs button[data-active="true"]{border-color:var(--cyan);color:#fff;background:rgba(24,200,255,.1)}
+  .right-scroll{flex:1;overflow:auto;display:grid;gap:9px;align-content:start}
+  .item{
+    padding:11px 12px;border-radius:12px;background:var(--surface);
+    border:1px solid var(--line);display:grid;gap:6px;
+  }
+  .itemTop{display:flex;justify-content:space-between;align-items:center;gap:6px;font:700 10.5px var(--mono);text-transform:uppercase}
+  .sev-critical{color:var(--magenta)}.sev-high{color:var(--amber)}.sev-medium{color:var(--violet)}.sev-low{color:var(--cyan)}
+  .item strong{font-size:13px;color:#fff}
+  .item code{font:11px var(--mono);color:var(--cyan);overflow-wrap:anywhere}
+  .item p{margin:0;font-size:12px;color:var(--text2)}
+  .btns{display:flex;gap:6px;margin-top:3px}
+  .btns button{
+    flex:1;padding:6px 8px;border-radius:8px;border:1px solid var(--line2);
+    background:var(--surface2);color:#fff;font:600 11.5px var(--sans);cursor:pointer;
+  }
+  .btns button.merge{border-color:rgba(46,201,107,.45);color:#4ade80}
+  .btns button.undo{border-color:rgba(240,50,132,.42);color:#ff7eb3}
+  .btns button.draft{border-color:rgba(24,200,255,.45);color:var(--cyan)}
+  .mini-form{display:grid;gap:6px;padding:10px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+  .mini-form button{padding:7px;border-radius:8px;border:0;background:var(--blue);color:#fff;font:600 12px var(--sans);cursor:pointer}
+
+  /* Modals */
+  .modal-bg{
+    position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(5px);
+    display:none;align-items:center;justify-content:center;z-index:60;padding:20px;
+  }
+  .modal-bg.open{display:flex}
+  .modal{
+    width:min(760px,100%);max-height:90dvh;overflow:auto;
+    background:var(--side);border:1px solid var(--line2);border-radius:16px;
+    padding:18px 20px;display:grid;gap:14px;
+  }
+  .modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .modal-head h3{margin:0;font-size:16px}
+  .modal-tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);padding-bottom:10px}
+  .modal-tabs button{
+    padding:7px 14px;border-radius:9px;border:1px solid var(--line);
+    background:var(--surface);color:var(--text2);font:600 12.5px var(--sans);cursor:pointer;
+  }
+  .modal-tabs button[data-active="true"]{border-color:var(--cyan);color:#fff;background:rgba(24,200,255,.12)}
+  .field{display:grid;gap:5px}
+  .field label{font-size:12px;font-weight:600;color:var(--text2)}
+  .checks{display:grid;gap:8px;font-size:13px;color:var(--text2)}
+  .checks label{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .report-pre{
+    margin:0;padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);
+    font:12px/1.5 var(--mono);color:var(--text);white-space:pre-wrap;max-height:55dvh;overflow:auto;
+  }
+
+  /* Local Models UI */
+  .hw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+  .hw-box{padding:9px 11px;border-radius:10px;background:var(--surface);border:1px solid var(--line);display:grid;gap:2px}
+  .hw-box span{font:600 10.5px var(--mono);color:var(--dim);text-transform:uppercase}
+  .hw-box strong{font-size:12.5px;color:#fff}
+  .search-row{display:flex;gap:8px}
+  .hf-list{display:grid;gap:8px;max-height:360px;overflow:auto}
+  .hf-repo{padding:11px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:grid;gap:8px}
+  .hf-repo-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .quant-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:8px 10px;border-radius:9px;background:var(--bg);border:1px solid var(--line);
+    font-size:12px;
+  }
+  .badge{font:700 10.5px var(--mono);padding:2px 7px;border-radius:999px;display:inline-block}
+  .b-gpu{background:rgba(46,201,107,.16);color:var(--green)}
+  .b-hybrid{background:rgba(24,200,255,.16);color:var(--cyan)}
+  .b-cpu{background:rgba(245,176,20,.16);color:var(--amber)}
+  .b-large{background:rgba(240,50,132,.16);color:var(--magenta)}
+  .b-rec{background:rgba(131,66,255,.22);color:#c4b5fd}
+
+  /* Progress Bar & Persistent Floating Toast Dock */
+  .prog-track{height:6px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;width:100%}
+  .prog-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .25s ease}
+  .prog-fill.done{background:var(--green)}
+  .prog-fill.fail{background:var(--magenta)}
+
+  .toast-dock{
+    position:fixed;right:18px;bottom:18px;z-index:90;
+    width:min(360px,calc(100vw - 36px));display:grid;gap:8px;pointer-events:none;
+  }
+  .toast{
+    pointer-events:auto;padding:12px 14px;border-radius:13px;
+    background:#14161d;border:1px solid var(--line2);
+    box-shadow:0 12px 34px rgba(0,0,0,.55);display:grid;gap:7px;
+    animation:slideUp .18s ease-out;
+  }
+  @keyframes slideUp{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+  .toast-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px}
+  .toast-msg{font:11.5px var(--mono);color:var(--text2);overflow-wrap:anywhere}
+  .toast-actions{display:flex;gap:6px;justify-content:flex-end}
+
+  @media(max-width:1120px){body{grid-template-columns:230px minmax(0,1fr)} aside.right{display:none}}
+</style>
+</head>
+<body>
+<aside class="side">
+  <div class="brand">
+    <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="synGrad" x1="8" y1="16" x2="56" y2="48" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#00c2ff"/>
+          <stop offset="35%" stop-color="#2b6cff"/>
+          <stop offset="65%" stop-color="#8342ff"/>
+          <stop offset="85%" stop-color="#f03284"/>
+          <stop offset="100%" stop-color="#ffb800"/>
+        </linearGradient>
+      </defs>
+      <path d="M16 22 L32 32 L48 22 M32 32 L32 48" stroke="url(#synGrad)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="16" cy="22" r="5" fill="#0c0d10"/>
+      <circle cx="48" cy="22" r="5" fill="#0c0d10"/>
+      <circle cx="32" cy="48" r="5" fill="#0c0d10"/>
+    </svg>
+    <span class="brand-word">SynCode</span>
+    <span class="pill">Rust</span>
+  </div>
+
+  <div class="sec">Agent Mode</div>
+  <div class="modes" id="modes">
+    <button class="nav-btn" data-mode="bugs" data-active="true"><span>Deep Bug Fixer</span><span class="dot-tag" style="background:var(--cyan)"></span></button>
+    <button class="nav-btn" data-mode="security"><span>Security &amp; Audit</span><span class="dot-tag" style="background:var(--magenta)"></span></button>
+    <button class="nav-btn" data-mode="reverse"><span>Reverse Engineering</span><span class="dot-tag" style="background:var(--violet)"></span></button>
+    <button class="nav-btn" data-mode="malware"><span>Malware Static Triage</span><span class="dot-tag" style="background:var(--amber)"></span></button>
+    <button class="nav-btn" data-mode="general"><span>General / Math / Code</span><span class="dot-tag" style="background:var(--green)"></span></button>
+  </div>
+
+  <div class="sec">Effort Level</div>
+  <div class="ctrl-group">
+    <select id="effortSelect" onchange="quickSavePrefs()">
+      <option value="light">Light (8 rounds · low)</option>
+      <option value="medium" selected>Medium (18 rounds)</option>
+      <option value="high">High (32 rounds)</option>
+      <option value="extra_high">Extra High (52 rounds)</option>
+      <option value="ultra">Ultra (Max · 80 rounds)</option>
+      <option value="persistent">Persistent (24/7 Autonomous)</option>
+    </select>
+  </div>
+
+  <div class="sec">Tool Permissions</div>
+  <div class="ctrl-group">
+    <div class="perm-row">
+      <button class="perm-btn" data-perm="ask" data-active="false" onclick="setPerm('ask')">Ask / Review</button>
+      <button class="perm-btn" data-perm="turbo" data-active="true" onclick="setPerm('turbo')">Turbo Auto</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec" style="padding:0">Cache &amp; Token Diet</div>
+    <strong id="cacheHash">prefix: ready</strong>
+    <span id="cacheStats">0% cached · 0 tokens</span>
+    <span style="color:var(--green)">FTS5 · JS batch · Outlines · Hooks</span>
+  </div>
+
+  <div class="side-foot">
+    <div class="card" style="padding:8px 10px">
+      <strong id="modelLabel" style="font-size:11.5px;overflow-wrap:anywhere">anthropic/claude-sonnet-4.6</strong>
+      <code id="wsPath">local</code>
+    </div>
+    <button class="nav-btn" onclick="openSettings('local')"><span>Local Models (HF)</span><span style="color:var(--cyan)">&#8681;</span></button>
+    <button class="nav-btn" onclick="openSettings('general')"><span>Model &amp; Settings</span><span style="color:var(--dim)">&#9881;</span></button>
+  </div>
+</aside>
+
+<main>
+  <header class="topbar">
+    <div class="crumb">
+      <b>SynCode</b>
+      <span>/</span>
+      <span class="chip cyan" id="modeBadge">bugs</span>
+      <span class="chip" id="effortBadge">medium</span>
+      <span class="chip green" id="permBadge">turbo</span>
+    </div>
+    <div class="top-actions">
+      <span id="statusText" style="font:12px var(--mono);color:var(--dim)">Ready</span>
+      <button class="ghost-btn" onclick="openSideQuestion()" title="Ask a quick question without mutating session history or busting prefix cache">Side Q</button>
+      <button class="ghost-btn" onclick="resetSession()">New Session</button>
+    </div>
+  </header>
+
+  <div class="stream" id="stream">
+    <div class="col" id="chatCol">
+      <div class="welcome" id="welcomeBox">
+        <h2>Autonomous auditing &amp; surgical fixes.</h2>
+        <p>Unifies byte-identical prefix caching, JS parallel batching, Codex <code>apply_patch</code>, isolated subagents, per-turn rewind checkpoints, exact CVSS 3.1/4.0, FTS5 passive memory, and 1-click local Hugging Face GGUF auto-setup.</p>
+        <div class="quick-grid">
+          <button class="quick-pill" onclick="fillPrompt('Run route_audit and secret_scan across the workspace, verify any concrete auth or secret issues, and record verified findings.')">Audit routes &amp; secrets</button>
+          <button class="quick-pill" onclick="fillPrompt('Hunt for subtle logic bugs or race conditions in the core modules, prove with a test, and queue an isolated Git fix branch.')">Hunt logic bugs</button>
+          <button class="quick-pill" onclick="openSettings('local')">Download a Local HF Model</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="approval-bar" id="approvalBar">
+    <div class="approval-head">
+      <span id="approvalTitle">Approval Required (Ask Mode)</span>
+      <span style="font:11px var(--mono);color:var(--dim)" id="approvalCallId"></span>
+    </div>
+    <pre class="approval-args" id="approvalArgs"></pre>
+    <div class="approval-btns">
+      <button class="btn-primary" onclick="sendApproval(true)">Approve &amp; Execute</button>
+      <button class="btn-danger" onclick="sendApproval(false)">Deny Tool Call</button>
+    </div>
+  </div>
+
+  <footer>
+    <div class="composer-wrap">
+      <form class="composer" id="form">
+        <textarea id="prompt" rows="2" placeholder="Audit a codebase, spawn an isolated subagent, apply a multi-file patch, or draft a verified finding report..."></textarea>
+        <button class="send" id="sendBtn" type="submit">Run</button>
+      </form>
+      <div class="foot-meta">
+        <span>Cloud via Syntax.rip · Local GGUF via loopback llama-server · Full history in SQLite</span>
+        <span id="ctxBudgetLabel">Context: 128k</span>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<aside class="right">
+  <div class="tabs">
+    <button id="tab-fixes" data-active="true" onclick="showTab('fixes')">Fixes</button>
+    <button id="tab-findings" data-active="false" onclick="showTab('findings')">Findings</button>
+    <button id="tab-memory" data-active="false" onclick="showTab('memory')">Memory</button>
+    <button id="tab-ext" data-active="false" onclick="showTab('ext')">Skills/MCP</button>
+  </div>
+  <div class="right-scroll" id="rightBody"></div>
+</aside>
+
+<!-- Settings & Local Models Modal -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Model &amp; Workspace Settings</h3>
+      <button class="ghost-btn" onclick="closeSettings()">Close (Downloads keep running)</button>
+    </div>
+    <div class="modal-tabs">
+      <button id="mtab-general" data-active="true" onclick="switchModalTab('general')">General &amp; Startup Prompt</button>
+      <button id="mtab-local" data-active="false" onclick="switchModalTab('local')">Local Models (Hugging Face Auto-Setup)</button>
+    </div>
+
+    <div id="panel-general" style="display:grid;gap:12px">
+      <div class="field">
+        <label for="setModelSelect">Active Model (Cloud via Syntax.rip OR Installed Local Model)</label>
+        <select id="setModelSelect" onchange="document.getElementById('setModel').value=this.value"></select>
+        <input type="text" id="setModel" placeholder="Or type any Syntax.rip model slug / local/<id>">
+      </div>
+      <div class="field">
+        <label for="setMaxCtx">Max Model Context Window (tokens)</label>
+        <select id="setMaxCtx">
+          <option value="16000">16,000 tokens (local small GPU)</option>
+          <option value="32000">32,000 tokens (frugal)</option>
+          <option value="64000">64,000 tokens</option>
+          <option value="128000">128,000 tokens (default)</option>
+          <option value="200000">200,000 tokens</option>
+          <option value="512000">512,000 tokens</option>
+          <option value="1000000">1,000,000 tokens</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="setStartup">Custom Startup Prompt (sealed into byte-identical prefix alongside AGENTS.md / SYNTAX.md)</label>
+        <textarea id="setStartup" rows="4" placeholder="E.g. Always cite exact file:line numbers, verify auth guards before mutations, and prefer Rust idiomatic patterns..."></textarea>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="setMem" checked> Enable passive <code>claude-mem</code> + FTS5 workspace memory</label>
+        <label><input type="checkbox" id="setJs" checked> Enable JavaScript parallel tool batching (<code>Promise.all([...])</code>)</label>
+        <label><input type="checkbox" id="setSubagents" checked> Enable isolated Subagents (<code>spawn_subagent</code> &amp; independent finding retester)</label>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="ghost-btn" onclick="closeSettings()">Cancel</button>
+        <button class="btn-primary" onclick="saveSettingsModal()">Save &amp; Apply</button>
+      </div>
+    </div>
+
+    <div id="panel-local" style="display:none;gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="sec" style="padding:0">Detected System Hardware</div>
+        <button class="ghost-btn" onclick="scanHardware()">Rescan GPU / CPU / RAM</button>
+      </div>
+      <div class="hw-grid" id="hwGrid">
+        <div class="hw-box"><span>Scanning…</span><strong>Detecting CPU, RAM &amp; GPU</strong></div>
+      </div>
+
+      <div id="modalJobsWrap" style="display:none;gap:8px"></div>
+
+      <div class="sec" style="padding:0">Installed Local Models</div>
+      <div id="installedLocalList" style="display:grid;gap:6px"></div>
+
+      <div class="sec" style="padding:0">Search &amp; Auto-Setup from Hugging Face (GGUF)</div>
+      <div class="search-row">
+        <input type="text" id="hfSearchInput" placeholder="Search e.g. spark 2.6 4b heretic, qwen3 coder, deepseek, llama..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchHf();}">
+        <button class="btn-blue" onclick="searchHf()" id="hfSearchBtn">Search HF</button>
+      </div>
+      <div class="hf-list" id="hfResults">
+        <div class="card">Search any model name or Hugging Face <code>owner/repo</code> to inspect compatible quantizations for your GPU/RAM and download with automatic setup.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Side Question Modal (Artex cache-preserving side drawer) -->
+<div class="modal-bg" id="sideQModal">
+  <div class="modal" style="width:min(580px,100%)">
+    <div class="modal-head">
+      <h3>Side Question (Cache-Preserving)</h3>
+      <button class="ghost-btn" onclick="document.getElementById('sideQModal').classList.remove('open')">Close</button>
+    </div>
+    <p style="margin:0;font-size:12.5px;color:var(--dim)">Ask a quick question against your sealed workspace context without polluting chat history or busting prompt cache.</p>
+    <div class="search-row">
+      <input type="text" id="sideQInput" placeholder="e.g. Which file validates webhook signatures?" onkeydown="if(event.key==='Enter'){event.preventDefault();submitSideQ();}">
+      <button class="btn-blue" onclick="submitSideQ()" id="sideQBtn">Ask</button>
+    </div>
+    <pre class="report-pre" id="sideQAnswer" style="display:none"></pre>
+  </div>
+</div>
+
+<!-- Draft Report / Checkpoint Diff Modal -->
+<div class="modal-bg" id="reportModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="reportModalTitle">Draft Report</h3>
+      <div style="display:flex;gap:8px">
+        <button class="ghost-btn" onclick="copyReport()">Copy</button>
+        <button class="ghost-btn" onclick="closeReport()">Close</button>
+      </div>
+    </div>
+    <pre class="report-pre" id="reportBody"></pre>
+  </div>
+</div>
+
+<!-- Persistent Background Notification / Download Progress Dock -->
+<div class="toast-dock" id="toastDock"></div>
+
+<script>
+const CLOUD_MODELS = [
+  'anthropic/claude-sonnet-4.6',
+  'anthropic/claude-opus-4.6',
+  'deepseek/deepseek-v3.2',
+  'z-ai/glm-5',
+  'minimax/minimax-m2.5',
+  'qwen/qwen3-coder'
+];
+let mode = 'bugs', rightTab = 'fixes', currentReportMd = '';
+let findingKindFilter = 'all', findingStatusFilter = 'all';
+let appState = { findings: [], fixes: [], checkpoints: [], plan: [], metrics: [], chat_turns: [], skills: [], plugins: [], memory: [], local_models: [], local_jobs: [], settings: {} };
+let dismissedToasts = new Set();
+let announcedReady = new Set();
+let jobPoller = null;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtBytes(b) {
+  if (!b || b <= 0) return '0 B';
+  const u = ['B','KB','MB','GB','TB'];
+  let i = 0, n = b;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return n.toFixed(i >= 2 ? 2 : 0) + ' ' + u[i];
+}
+
+document.querySelectorAll('#modes button').forEach(btn => {
+  btn.onclick = () => {
+    mode = btn.dataset.mode;
+    document.querySelectorAll('#modes button').forEach(b => b.dataset.active = String(b === btn));
+    document.getElementById('modeBadge').textContent = mode;
+  };
+});
+
+document.getElementById('prompt').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    document.getElementById('form').requestSubmit();
+  }
+});
+
+function fillPrompt(txt) {
+  const box = document.getElementById('prompt');
+  box.value = txt;
+  box.focus();
+}
+
+function showTab(t) {
+  rightTab = t;
+  ['fixes','findings','memory','ext'].forEach(k => {
+    document.getElementById('tab-' + k).dataset.active = String(k === t);
+  });
+  renderRight();
+}
+
+function renderChat(turns) {
+  const col = document.getElementById('chatCol');
+  if (!turns || !turns.length) return;
+  const welcome = document.getElementById('welcomeBox');
+  if (welcome) welcome.remove();
+  col.innerHTML = '';
+  for (const t of turns) appendMsgDom(t.role, t.content, t.meta);
+}
+
+function appendMsgDom(role, text, meta) {
+  const welcome = document.getElementById('welcomeBox');
+  if (welcome) welcome.remove();
+  const el = document.createElement('div');
+  el.className = 'msg ' + role;
+  el.innerHTML = '<small>' + (role === 'user' ? 'You' : 'SynCode') + (meta ? ' · ' + esc(meta) : '') + '</small>';
+  const body = document.createElement('div');
+  body.textContent = text;
+  el.appendChild(body);
+  document.getElementById('chatCol').appendChild(el);
+  const s = document.getElementById('stream');
+  s.scrollTop = s.scrollHeight;
+}
+
+function showApproval(pending) {
+  const bar = document.getElementById('approvalBar');
+  if (!pending) { bar.classList.remove('show'); return; }
+  document.getElementById('approvalTitle').textContent = 'Review Required: ' + pending.tool_name;
+  document.getElementById('approvalCallId').textContent = pending.call_id;
+  document.getElementById('approvalArgs').textContent = JSON.stringify(pending.arguments, null, 2);
+  bar.classList.add('show');
+}
+
+function renderRight() {
+  const wrap = document.getElementById('rightBody');
+  wrap.innerHTML = '';
+
+  if (rightTab === 'fixes') {
+    if ((appState.plan || []).length) {
+      const ph = document.createElement('div');
+      ph.className = 'sec';
+      ph.textContent = 'Active OPPLAN Milestones';
+      wrap.appendChild(ph);
+      for (const st of appState.plan) {
+        const c = document.createElement('div');
+        c.className = 'item';
+        c.innerHTML = `<div class="itemTop"><span style="color:var(--cyan)">${esc(st.phase)}</span><span>${esc(st.status)}</span></div><strong>${esc(st.title)}</strong>${st.evidence ? `<p>${esc(st.evidence)}</p>` : ''}`;
+        wrap.appendChild(c);
+      }
+    }
+
+    const fh = document.createElement('div');
+    fh.className = 'sec';
+    fh.textContent = 'Isolated Git Fix Branches';
+    wrap.appendChild(fh);
+
+    const items = appState.fixes || [];
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'card';
+      empty.textContent = 'No isolated Git fix branches queued yet.';
+      wrap.appendChild(empty);
+    } else {
+      for (const fx of items) {
+        const card = document.createElement('div');
+        card.className = 'item';
+        card.innerHTML = `<div class="itemTop"><span class="sev-${esc(fx.severity)}">${esc(fx.severity)} · ${esc(fx.kind)}</span><span>${esc(fx.status)}</span></div>
+          <strong>${esc(fx.title)}</strong><code>${esc(fx.branch_name)}</code><p>${esc(fx.summary)}</p>`;
+        const btns = document.createElement('div');
+        btns.className = 'btns';
+        if (fx.status === 'queued') {
+          const m = document.createElement('button'); m.className = 'merge'; m.textContent = 'Merge'; m.onclick = () => actFix(fx.id, 'merge');
+          const d = document.createElement('button'); d.className = 'undo'; d.textContent = 'Undo / Drop'; d.onclick = () => actFix(fx.id, 'drop');
+          btns.append(m, d);
+        } else if (fx.status === 'merged') {
+          const r = document.createElement('button'); r.className = 'undo'; r.textContent = '1-Click Revert'; r.onclick = () => actFix(fx.id, 'revert');
+          btns.append(r);
+        }
+        if (btns.childNodes.length) card.appendChild(btns);
+        wrap.appendChild(card);
+      }
+    }
+
+    // Per-turn checkpoints (T3 Code pattern)
+    const cps = appState.checkpoints || [];
+    const ch = document.createElement('div');
+    ch.className = 'sec';
+    ch.style.marginTop = '6px';
+    ch.textContent = 'Per-Turn Checkpoints (1-Click Rewind)';
+    wrap.appendChild(ch);
+    if (!cps.length) {
+      const empty = document.createElement('div');
+      empty.className = 'card';
+      empty.textContent = 'File edits automatically create rewindable checkpoints here.';
+      wrap.appendChild(empty);
+    } else {
+      for (const cp of cps.slice(0, 12)) {
+        const card = document.createElement('div');
+        card.className = 'item';
+        card.innerHTML = `<div class="itemTop"><span style="color:var(--violet)">checkpoint</span><span>${cp.files.length} file(s)</span></div>
+          <strong>${esc(cp.label)}</strong><code>${esc(cp.id)}</code>`;
+        const btns = document.createElement('div');
+        btns.className = 'btns';
+        const diffBtn = document.createElement('button'); diffBtn.className = 'draft'; diffBtn.textContent = 'View Diff'; diffBtn.onclick = () => openCheckpointDiff(cp.id);
+        const rwBtn = document.createElement('button'); rwBtn.className = 'undo'; rwBtn.textContent = 'Rewind'; rwBtn.onclick = () => rewindCp(cp.id);
+        btns.append(diffBtn, rwBtn);
+        card.appendChild(btns);
+        wrap.appendChild(card);
+      }
+    }
+  } else if (rightTab === 'findings') {
+    const allItems = appState.findings || [];
+    const STATUSES = [
+      ['pending_verification', 'Pending Verification', 'var(--amber)'],
+      ['verified', 'Verified', 'var(--cyan)'],
+      ['fixed', 'Fixed', 'var(--violet)'],
+      ['reported', 'Reported', 'var(--magenta)'],
+      ['deployed', 'Deployed', 'var(--green)'],
+      ['dismissed', 'Dismissed', 'var(--dim)']
+    ];
+    const counts = {};
+    for (const [k] of STATUSES) counts[k] = 0;
+    for (const f of allItems) counts[f.status] = (counts[f.status] || 0) + 1;
+
+    // CodeRabbit + SWIFT unified Bug & Vulnerability Status Summary Board
+    const board = document.createElement('div');
+    board.className = 'card';
+    board.style.gap = '8px';
+    const kindRow = document.createElement('div');
+    kindRow.style.display = 'flex'; kindRow.style.gap = '4px';
+    for (const [k, lbl] of [['all','All (' + allItems.length + ')'],['bug','Bugs (' + allItems.filter(x=>x.kind==='bug').length + ')'],['vulnerability','Vulns (' + allItems.filter(x=>x.kind==='vulnerability').length + ')']]) {
+      const b = document.createElement('button');
+      b.className = 'ghost-btn';
+      b.style.flex = '1'; b.style.height = '26px'; b.style.fontSize = '11px';
+      if (findingKindFilter === k) { b.style.borderColor = 'var(--cyan)'; b.style.color = '#fff'; }
+      b.textContent = lbl;
+      b.onclick = () => { findingKindFilter = k; renderRight(); };
+      kindRow.appendChild(b);
+    }
+    board.appendChild(kindRow);
+
+    const statusGrid = document.createElement('div');
+    statusGrid.style.display = 'flex'; statusGrid.style.flexWrap = 'wrap'; statusGrid.style.gap = '4px';
+    const allStBtn = document.createElement('button');
+    allStBtn.className = 'ghost-btn';
+    allStBtn.style.height = '23px'; allStBtn.style.fontSize = '10.5px';
+    if (findingStatusFilter === 'all') { allStBtn.style.borderColor = 'var(--cyan)'; allStBtn.style.color = '#fff'; }
+    allStBtn.textContent = 'All Status';
+    allStBtn.onclick = () => { findingStatusFilter = 'all'; renderRight(); };
+    statusGrid.appendChild(allStBtn);
+
+    for (const [k, lbl, col] of STATUSES) {
+      const sb = document.createElement('button');
+      sb.className = 'ghost-btn';
+      sb.style.height = '23px'; sb.style.fontSize = '10.5px';
+      if (findingStatusFilter === k) { sb.style.borderColor = col; sb.style.color = '#fff'; }
+      sb.innerHTML = `<span style="color:${col}">●</span> ${lbl}: ${counts[k] || 0}`;
+      sb.onclick = () => { findingStatusFilter = (findingStatusFilter === k ? 'all' : k); renderRight(); };
+      statusGrid.appendChild(sb);
+    }
+    board.appendChild(statusGrid);
+    wrap.appendChild(board);
+
+    const items = allItems.filter(f =>
+      (findingKindFilter === 'all' || f.kind === findingKindFilter) &&
+      (findingStatusFilter === 'all' || f.status === findingStatusFilter)
+    );
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'card';
+      empty.textContent = allItems.length ? 'No findings match the current filter.' : 'No bugs or vulnerabilities recorded yet.';
+      wrap.appendChild(empty);
+      return;
+    }
+    for (const f of items) {
+      const card = document.createElement('div');
+      card.className = 'item';
+      const kindBadge = f.kind === 'bug'
+        ? '<span class="badge b-hybrid">BUG</span>'
+        : '<span class="badge b-large">VULN</span>';
+      card.innerHTML = `<div class="itemTop"><span class="sev-${esc(f.severity)}">${esc(f.severity)} ${kindBadge}</span><span>${esc(f.evidence_hash)}</span></div>
+        <strong>${esc(f.title)}</strong><code>${esc(f.location)}</code><p>${esc(f.summary)}</p>`;
+
+      const statusSel = document.createElement('select');
+      statusSel.style.fontSize = '11.5px'; statusSel.style.padding = '5px 8px';
+      for (const [k, lbl] of STATUSES) {
+        const opt = document.createElement('option');
+        opt.value = k; opt.textContent = 'Status: ' + lbl;
+        if (f.status === k) opt.selected = true;
+        statusSel.appendChild(opt);
+      }
+      statusSel.onchange = () => updateFindingStatus(f.id, statusSel.value);
+      card.appendChild(statusSel);
+
+      const btns = document.createElement('div');
+      btns.className = 'btns';
+      const b = document.createElement('button');
+      b.className = 'draft';
+      b.textContent = 'Draft Report & Fix';
+      b.onclick = () => openFindingReport(f.id, f.title);
+      btns.append(b);
+      card.appendChild(btns);
+      wrap.appendChild(card);
+    }
+  } else if (rightTab === 'memory') {
+    const searchRow = document.createElement('div');
+    searchRow.className = 'mini-form';
+    searchRow.innerHTML = `<input type="text" id="memQuery" placeholder="FTS5 ranked memory search..." oninput="searchMemory(this.value)">`;
+    wrap.appendChild(searchRow);
+    const items = appState.memory || [];
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'card';
+      empty.textContent = 'No observations yet. Verified findings, fixes, skills, and sessions are indexed automatically in SQLite FTS5.';
+      wrap.appendChild(empty);
+      return;
+    }
+    for (const m of items) {
+      const card = document.createElement('div');
+      card.className = 'item';
+      card.innerHTML = `<div class="itemTop"><span style="color:var(--cyan)">${esc(m.category)}</span><span>hits: ${m.relevance_hits}</span></div>
+        <strong>${esc(m.title)}</strong><p>${esc(m.detail)}</p>`;
+      const btns = document.createElement('div');
+      btns.className = 'btns';
+      const del = document.createElement('button');
+      del.className = 'undo';
+      del.textContent = 'Forget';
+      del.onclick = async () => { await fetch('/api/memory/' + encodeURIComponent(m.id), { method: 'DELETE' }); refresh(); };
+      btns.append(del);
+      card.appendChild(btns);
+      wrap.appendChild(card);
+    }
+  } else if (rightTab === 'ext') {
+    const activeSkills = new Set((appState.settings.active_skills || []).map(s => s.toLowerCase()));
+    const skHead = document.createElement('div');
+    skHead.className = 'sec';
+    skHead.textContent = 'Active Skills (.syncode/skills/*.md)';
+    wrap.appendChild(skHead);
+
+    for (const sk of (appState.skills || [])) {
+      const card = document.createElement('div');
+      card.className = 'item';
+      const on = activeSkills.has(sk.name.toLowerCase());
+      card.innerHTML = `<div class="itemTop"><span style="color:${on ? 'var(--green)' : 'var(--dim)'}">${on ? 'ENABLED' : 'OFF'}</span><span>${sk.builtin ? 'built-in' : 'custom'}</span></div>
+        <strong>${esc(sk.name)}</strong><p>${esc(sk.description)}</p>`;
+      const btns = document.createElement('div');
+      btns.className = 'btns';
+      const tog = document.createElement('button');
+      tog.textContent = on ? 'Disable' : 'Enable';
+      tog.onclick = () => toggleSkill(sk.name);
+      btns.append(tog);
+      card.appendChild(btns);
+      wrap.appendChild(card);
+    }
+
+    const addSk = document.createElement('div');
+    addSk.className = 'mini-form';
+    addSk.innerHTML = `<strong style="font-size:12px">Add Custom Skill</strong>
+      <input type="text" id="newSkillName" placeholder="skill-name (e.g. nextjs-csrf)">
+      <textarea id="newSkillBody" rows="3" placeholder="Markdown checklist injected into prefix..."></textarea>
+      <button onclick="createSkill()">Save Skill</button>`;
+    wrap.appendChild(addSk);
+
+    const mcpHead = document.createElement('div');
+    mcpHead.className = 'sec';
+    mcpHead.style.marginTop = '8px';
+    mcpHead.textContent = 'MCP Stdio Plugins (Deferred Loading)';
+    wrap.appendChild(mcpHead);
+
+    for (const p of (appState.plugins || [])) {
+      const card = document.createElement('div');
+      card.className = 'item';
+      card.innerHTML = `<div class="itemTop"><span style="color:var(--violet)">MCP</span><span>${p.enabled ? 'enabled' : 'off'}</span></div>
+        <strong>${esc(p.name)}</strong><code>${esc(p.command)} ${esc((p.args || []).join(' '))}</code>`;
+      const btns = document.createElement('div');
+      btns.className = 'btns';
+      const rm = document.createElement('button');
+      rm.className = 'undo';
+      rm.textContent = 'Remove';
+      rm.onclick = async () => { await fetch('/api/plugins/' + encodeURIComponent(p.name), { method: 'DELETE' }); refresh(); };
+      btns.append(rm);
+      card.appendChild(btns);
+      wrap.appendChild(card);
+    }
+
+    const addMcp = document.createElement('div');
+    addMcp.className = 'mini-form';
+    addMcp.innerHTML = `<strong style="font-size:12px">Add MCP Stdio Server</strong>
+      <input type="text" id="mcpName" placeholder="Plugin name (e.g. ghidra-mcp)">
+      <input type="text" id="mcpCmd" placeholder="Command (e.g. npx or python)">
+      <input type="text" id="mcpArgs" placeholder="Space-separated args (e.g. -y @org/mcp-server)">
+      <button onclick="addPlugin()">Register MCP Plugin</button>`;
+    wrap.appendChild(addMcp);
+  }
+}
+
+async function openCheckpointDiff(id) {
+  const res = await fetch('/api/checkpoints/' + encodeURIComponent(id) + '/diff');
+  const data = await res.json();
+  currentReportMd = data.diff || data.error || '';
+  document.getElementById('reportModalTitle').textContent = 'Checkpoint Diff: ' + id;
+  document.getElementById('reportBody').textContent = currentReportMd;
+  document.getElementById('reportModal').classList.add('open');
+}
+
+async function rewindCp(id) {
+  await fetch('/api/checkpoints/' + encodeURIComponent(id) + '/rewind', { method: 'POST' });
+  showEphemeralToast('Workspace rewound', 'Restored files from checkpoint ' + id, 'done');
+  refresh();
+}
+
+async function actFix(id, action) {
+  await fetch('/api/fixes/' + encodeURIComponent(id) + '/' + action, { method: 'POST' });
+  await refresh();
+}
+
+async function updateFindingStatus(id, status) {
+  await fetch('/api/findings/' + encodeURIComponent(id) + '/status', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ status })
+  });
+  await refresh();
+}
+
+async function openFindingReport(id, title) {
+  const res = await fetch('/api/findings/' + encodeURIComponent(id) + '/report');
+  const data = await res.json();
+  currentReportMd = data.markdown || data.error || '';
+  document.getElementById('reportModalTitle').textContent = 'Report Draft: ' + title;
+  document.getElementById('reportBody').textContent = currentReportMd;
+  document.getElementById('reportModal').classList.add('open');
+}
+
+function closeReport() { document.getElementById('reportModal').classList.remove('open'); }
+async function copyReport() { try { await navigator.clipboard.writeText(currentReportMd); } catch {} }
+
+function openSideQuestion() {
+  document.getElementById('sideQAnswer').style.display = 'none';
+  document.getElementById('sideQModal').classList.add('open');
+  document.getElementById('sideQInput').focus();
+}
+
+async function submitSideQ() {
+  const inp = document.getElementById('sideQInput');
+  const q = inp.value.trim();
+  if (!q) return;
+  const btn = document.getElementById('sideQBtn');
+  const box = document.getElementById('sideQAnswer');
+  btn.disabled = true;
+  box.style.display = 'block';
+  box.textContent = 'Thinking (without mutating main session cache)…';
+  try {
+    const res = await fetch('/api/side-question', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ question: q })
+    });
+    const data = await res.json();
+    box.textContent = data.answer || ('Error: ' + (data.error || res.status));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function searchMemory(q) {
+  const res = await fetch('/api/memory?q=' + encodeURIComponent(q || ''));
+  const data = await res.json();
+  appState.memory = data.observations || [];
+  renderRight();
+}
+
+async function toggleSkill(name) {
+  const s = Object.assign({}, appState.settings);
+  const cur = new Set((s.active_skills || []).map(x => x.toLowerCase()));
+  if (cur.has(name.toLowerCase())) {
+    s.active_skills = (s.active_skills || []).filter(x => x.toLowerCase() !== name.toLowerCase());
+  } else {
+    s.active_skills = (s.active_skills || []).concat([name]);
+  }
+  await saveSettingsPayload(s);
+}
+
+async function createSkill() {
+  const name = document.getElementById('newSkillName').value.trim();
+  const body = document.getElementById('newSkillBody').value.trim();
+  if (!name || !body) return;
+  await fetch('/api/skills', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name, body })
+  });
+  await refresh();
+}
+
+async function addPlugin() {
+  const name = document.getElementById('mcpName').value.trim();
+  const command = document.getElementById('mcpCmd').value.trim();
+  const argsRaw = document.getElementById('mcpArgs').value.trim();
+  if (!name || !command) return;
+  const args = argsRaw ? argsRaw.split(/\s+/) : [];
+  await fetch('/api/plugins', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name, command, args, enabled: true })
+  });
+  await refresh();
+}
+
+function setPerm(p) {
+  const s = Object.assign({}, appState.settings, { permission_mode: p });
+  saveSettingsPayload(s);
+}
+
+function quickSavePrefs() {
+  const eff = document.getElementById('effortSelect').value;
+  const s = Object.assign({}, appState.settings, { effort: eff });
+  saveSettingsPayload(s);
+}
+
+function switchModalTab(tab) {
+  document.getElementById('mtab-general').dataset.active = String(tab === 'general');
+  document.getElementById('mtab-local').dataset.active = String(tab === 'local');
+  document.getElementById('panel-general').style.display = tab === 'general' ? 'grid' : 'none';
+  document.getElementById('panel-local').style.display = tab === 'local' ? 'grid' : 'none';
+  if (tab === 'local') {
+    scanHardware();
+    renderInstalledLocal();
+  }
+}
+
+function populateModelSelect(currentModel) {
+  const sel = document.getElementById('setModelSelect');
+  sel.innerHTML = '';
+  const gCloud = document.createElement('optgroup');
+  gCloud.label = 'Cloud Models (Syntax.rip Cached Router)';
+  for (const m of CLOUD_MODELS) {
+    const opt = document.createElement('option');
+    opt.value = m; opt.textContent = m;
+    gCloud.appendChild(opt);
+  }
+  sel.appendChild(gCloud);
+
+  const locals = appState.local_models || [];
+  if (locals.length) {
+    const gLoc = document.createElement('optgroup');
+    gLoc.label = 'Installed Local Models (Loopback GPU/CPU)';
+    for (const lm of locals) {
+      const opt = document.createElement('option');
+      opt.value = lm.id;
+      opt.textContent = lm.display_name + ' [' + lm.id + ' · ' + fmtBytes(lm.size_bytes) + ']';
+      gLoc.appendChild(opt);
+    }
+    sel.appendChild(gLoc);
+  }
+  sel.value = currentModel || CLOUD_MODELS[0];
+}
+
+function openSettings(tab) {
+  const s = appState.settings || {};
+  populateModelSelect(s.model);
+  document.getElementById('setModel').value = s.model || CLOUD_MODELS[0];
+  document.getElementById('setMaxCtx').value = String(s.max_context_tokens || 128000);
+  document.getElementById('setStartup').value = s.custom_startup_prompt || '';
+  document.getElementById('setMem').checked = s.memory_enabled !== false;
+  document.getElementById('setJs').checked = s.parallel_js_tools !== false;
+  document.getElementById('setSubagents').checked = s.subagents_enabled !== false;
+  document.getElementById('settingsModal').classList.add('open');
+  switchModalTab(tab || 'general');
+}
+
+function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+
+async function saveSettingsModal() {
+  const s = Object.assign({}, appState.settings, {
+    model: document.getElementById('setModel').value.trim() || CLOUD_MODELS[0],
+    max_context_tokens: Number(document.getElementById('setMaxCtx').value) || 128000,
+    custom_startup_prompt: document.getElementById('setStartup').value,
+    memory_enabled: document.getElementById('setMem').checked,
+    parallel_js_tools: document.getElementById('setJs').checked,
+    subagents_enabled: document.getElementById('setSubagents').checked
+  });
+  await saveSettingsPayload(s);
+  closeSettings();
+}
+
+async function saveSettingsPayload(s) {
+  await fetch('/api/settings', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(s)
+  });
+  await refresh();
+}
+
+async function switchToModel(modelId) {
+  const s = Object.assign({}, appState.settings, { model: modelId });
+  await saveSettingsPayload(s);
+  showEphemeralToast('Active Model Switched', 'Now using ' + modelId, 'done');
+}
+
+// ---------- Local AI Models (Hardware Scan + HF Search + Background Progress Toasts) ----------
+
+async function scanHardware() {
+  const grid = document.getElementById('hwGrid');
+  grid.innerHTML = '<div class="hw-box"><span>Scanning…</span><strong>Probing GPU, CPU &amp; RAM</strong></div>';
+  try {
+    const res = await fetch('/api/local-models/hardware');
+    const hw = await res.json();
+    const gpuStr = (hw.gpus && hw.gpus.length)
+      ? hw.gpus.map(g => g.name + (g.vram_total_bytes ? ' (' + fmtBytes(g.vram_total_bytes) + ')' : '')).join(', ')
+      : 'No discrete GPU detected';
+    const rtStr = (hw.detected_runtimes && hw.detected_runtimes.length)
+      ? hw.detected_runtimes.join(', ')
+      : 'Auto-installs llama-server on first download';
+    grid.innerHTML = `
+      <div class="hw-box"><span>GPU &amp; Backend</span><strong>${esc(gpuStr)}</strong><span style="color:var(--cyan)">${esc(hw.recommended_backend.toUpperCase())}</span></div>
+      <div class="hw-box"><span>System RAM</span><strong>${fmtBytes(hw.ram_total_bytes)}</strong><span>${fmtBytes(hw.ram_available_bytes)} free</span></div>
+      <div class="hw-box"><span>CPU</span><strong>${esc(hw.cpu_name)}</strong><span>${hw.cpu_threads} threads</span></div>
+      <div class="hw-box"><span>Local Runtime &amp; Disk</span><strong>${esc(rtStr)}</strong><span>${hw.disk_free_bytes ? fmtBytes(hw.disk_free_bytes) + ' free' : 'ready'}</span></div>
+    `;
+  } catch (err) {
+    grid.innerHTML = '<div class="hw-box"><span>Error</span><strong>' + esc(err) + '</strong></div>';
+  }
+}
+
+function renderInstalledLocal() {
+  const wrap = document.getElementById('installedLocalList');
+  if (!wrap) return;
+  const list = appState.local_models || [];
+  if (!list.length) {
+    wrap.innerHTML = '<div class="card">No local models downloaded yet. Search Hugging Face below to install one automatically.</div>';
+    return;
+  }
+  wrap.innerHTML = '';
+  for (const m of list) {
+    const active = (appState.settings.model === m.id);
+    const row = document.createElement('div');
+    row.className = 'quant-row';
+    row.innerHTML = `<div><strong>${esc(m.display_name)}</strong> <span class="badge b-gpu">${esc(m.quant)}</span><div style="font:11px var(--mono);color:var(--dim)">${esc(m.id)} · ${fmtBytes(m.size_bytes)} · ${esc(m.backend)} (ngl=${m.gpu_layers})</div></div>`;
+    const acts = document.createElement('div');
+    acts.style.display = 'flex'; acts.style.gap = '6px';
+    const useBtn = document.createElement('button');
+    useBtn.className = active ? 'ghost-btn' : 'btn-primary';
+    useBtn.textContent = active ? 'Active' : 'Use Model';
+    useBtn.disabled = active;
+    useBtn.onclick = () => switchToModel(m.id);
+    const rmBtn = document.createElement('button');
+    rmBtn.className = 'btn-danger';
+    rmBtn.textContent = 'Delete';
+    rmBtn.onclick = async () => {
+      await fetch('/api/local-models/remove', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: m.id })
+      });
+      await refresh();
+      renderInstalledLocal();
+    };
+    acts.append(useBtn, rmBtn);
+    row.appendChild(acts);
+    wrap.appendChild(row);
+  }
+}
+
+async function searchHf() {
+  const q = document.getElementById('hfSearchInput').value.trim();
+  if (!q) return;
+  const btn = document.getElementById('hfSearchBtn');
+  const wrap = document.getElementById('hfResults');
+  btn.disabled = true;
+  wrap.innerHTML = '<div class="card">Searching Hugging Face for <code>' + esc(q) + '</code>…</div>';
+  try {
+    const res = await fetch('/api/local-models/search?q=' + encodeURIComponent(q));
+    const data = await res.json();
+    if (!res.ok) {
+      wrap.innerHTML = '<div class="card">Search failed: ' + esc(data.error || res.status) + '</div>';
+      return;
+    }
+    const models = data.models || [];
+    if (!models.length) {
+      wrap.innerHTML = '<div class="card">No matching Hugging Face repositories found for <code>' + esc(q) + '</code>. Try including <code>GGUF</code> or an exact <code>owner/repo</code>.</div>';
+      return;
+    }
+    wrap.innerHTML = '';
+    for (const m of models) {
+      const card = document.createElement('div');
+      card.className = 'hf-repo';
+      const filesId = 'files_' + m.repo_id.replace(/[^a-zA-Z0-9]/g, '_');
+      card.innerHTML = `
+        <div class="hf-repo-head">
+          <div>
+            <strong>${esc(m.repo_id)}</strong>
+            ${m.has_gguf_tag ? '<span class="badge b-hybrid" style="margin-left:6px">GGUF</span>' : ''}
+            <div style="font:11px var(--mono);color:var(--dim)">${(m.downloads || 0).toLocaleString()} downloads · ${(m.likes || 0).toLocaleString()} likes</div>
+          </div>
+          <button class="ghost-btn" onclick="loadRepoFiles('${esc(m.repo_id)}','${filesId}')">Inspect Quants &amp; Fit</button>
+        </div>
+        <div id="${filesId}" style="display:none;gap:6px"></div>
+      `;
+      wrap.appendChild(card);
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadRepoFiles(repoId, targetId) {
+  const box = document.getElementById(targetId);
+  box.style.display = 'grid';
+  box.innerHTML = '<div style="font:12px var(--mono);color:var(--dim)">Loading .gguf files and checking hardware compatibility…</div>';
+  const res = await fetch('/api/local-models/files?repo=' + encodeURIComponent(repoId));
+  const data = await res.json();
+  if (!res.ok) {
+    box.innerHTML = '<div style="color:var(--magenta);font-size:12px">' + esc(data.error || 'Lookup failed') + '</div>';
+    return;
+  }
+  const files = data.files || [];
+  if (!files.length) {
+    box.innerHTML = '<div style="color:var(--dim);font-size:12px">No .gguf files in this repo. Try searching <code>' + esc(repoId.split('/').pop() + ' GGUF') + '</code>.</div>';
+    return;
+  }
+  box.innerHTML = '';
+  for (const f of files) {
+    const tierClass = f.compatibility.tier === 'gpu_optimal' ? 'b-gpu'
+      : f.compatibility.tier === 'hybrid_gpu_ram' ? 'b-hybrid'
+      : f.compatibility.tier === 'cpu_ram_only' ? 'b-cpu' : 'b-large';
+    const row = document.createElement('div');
+    row.className = 'quant-row';
+    row.innerHTML = `
+      <div style="min-width:0">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <strong>${esc(f.quant)}</strong>
+          <span>${fmtBytes(f.size_bytes)}</span>
+          <span class="badge ${tierClass}">${esc(f.compatibility.label)}</span>
+          ${f.recommended ? '<span class="badge b-rec">Recommended</span>' : ''}
+        </div>
+        <div style="font:11px var(--mono);color:var(--dim);overflow-wrap:anywhere">${esc(f.filename)} — ${esc(f.compatibility.summary)}</div>
+      </div>
+    `;
+    const dlBtn = document.createElement('button');
+    dlBtn.className = f.compatibility.tier === 'too_large' ? 'ghost-btn' : 'btn-primary';
+    dlBtn.style.flexShrink = '0';
+    dlBtn.textContent = 'Download & Setup';
+    dlBtn.onclick = () => startDownload(f);
+    row.appendChild(dlBtn);
+    box.appendChild(row);
+  }
+}
+
+async function startDownload(f) {
+  if ('Notification' in window && Notification.permission === 'default') {
+    try { Notification.requestPermission(); } catch {}
+  }
+  const res = await fetch('/api/local-models/download', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      repo_id: f.repo_id,
+      filename: f.filename,
+      download_url: f.download_url,
+      size_bytes: f.size_bytes,
+      quant: f.quant
+    })
+  });
+  const data = await res.json();
+  if (data.job) {
+    dismissedToasts.delete(data.job.job_id);
+    ensureJobPolling();
+    pollLocalJobs();
+  }
+}
+
+async function cancelDownload(jobId) {
+  await fetch('/api/local-models/jobs/' + encodeURIComponent(jobId) + '/cancel', { method: 'POST' });
+  pollLocalJobs();
+}
+
+function ensureJobPolling() {
+  if (jobPoller) return;
+  jobPoller = setInterval(pollLocalJobs, 1000);
+}
+
+async function pollLocalJobs() {
+  try {
+    const res = await fetch('/api/local-models/jobs');
+    const data = await res.json();
+    appState.local_jobs = data.jobs || [];
+    appState.local_models = data.installed || [];
+    renderJobProgress();
+    renderInstalledLocal();
+    populateModelSelect(appState.settings.model);
+
+    const anyActive = appState.local_jobs.some(j => !['ready','failed','cancelled'].includes(j.stage));
+    if (!anyActive && jobPoller) {
+      clearInterval(jobPoller);
+      jobPoller = null;
+    }
+  } catch {}
+}
+
+function renderJobProgress() {
+  const jobs = appState.local_jobs || [];
+  const dock = document.getElementById('toastDock');
+  const modalWrap = document.getElementById('modalJobsWrap');
+  const settingsOpen = document.getElementById('settingsModal').classList.contains('open');
+
+  // Inside Settings modal: always show active/recent jobs cleanly
+  if (modalWrap) {
+    if (!jobs.length) {
+      modalWrap.style.display = 'none';
+    } else {
+      modalWrap.style.display = 'grid';
+      modalWrap.innerHTML = jobs.slice(0, 3).map(renderJobCardHtml).join('');
+    }
+  }
+
+  // Persistent floating bottom-right toasts — stays visible even when Settings is closed!
+  dock.innerHTML = '';
+  for (const j of jobs.slice(0, 4)) {
+    if (dismissedToasts.has(j.job_id)) continue;
+    if (j.stage === 'ready' && !announcedReady.has(j.job_id)) {
+      announcedReady.add(j.job_id);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try { new Notification('SynCode Local Model Ready', { body: j.message }); } catch {}
+      }
+    }
+    // Show floating toast whenever Settings is closed OR a job finished/failed
+    if (!settingsOpen || ['ready','failed'].includes(j.stage)) {
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = renderJobCardHtml(j, true);
+      dock.appendChild(el);
+    }
+  }
+}
+
+function renderJobCardHtml(j, isToast) {
+  const active = !['ready','failed','cancelled'].includes(j.stage);
+  const fillClass = j.stage === 'ready' ? 'done' : (j.stage === 'failed' || j.stage === 'cancelled') ? 'fail' : '';
+  const pct = Math.max(0, Math.min(100, Math.round(j.percent || 0)));
+  const speed = j.speed_bps ? ' · ' + fmtBytes(j.speed_bps) + '/s' : '';
+  const bytesInfo = j.total_bytes ? fmtBytes(j.downloaded_bytes) + ' / ' + fmtBytes(j.total_bytes) : '';
+  return `
+    <div style="display:grid;gap:6px${isToast ? '' : ';padding:10px 12px;border-radius:11px;background:var(--surface);border:1px solid var(--line2)'}">
+      <div class="toast-top">
+        <strong>${esc(j.filename)}</strong>
+        <span style="font:700 11px var(--mono);color:${j.stage==='ready'?'var(--green)':j.stage==='failed'?'var(--magenta)':'var(--cyan)'}">${esc(j.stage.toUpperCase())} ${pct}%</span>
+      </div>
+      <div class="prog-track"><div class="prog-fill ${fillClass}" style="width:${pct}%"></div></div>
+      <div class="toast-msg">${esc(j.message)}${bytesInfo ? ' (' + bytesInfo + speed + ')' : ''}</div>
+      <div class="toast-actions">
+        ${active ? `<button class="btn-danger" style="padding:4px 10px;font-size:11px" onclick="cancelDownload('${esc(j.job_id)}')">Cancel</button>` : ''}
+        ${j.stage === 'ready' ? `<button class="btn-primary" style="padding:4px 10px;font-size:11px" onclick="switchToModel('${esc(j.model_id)}');dismissedToasts.add('${esc(j.job_id)}');renderJobProgress();">Switch to Model</button>` : ''}
+        ${!active ? `<button class="ghost-btn" style="height:24px;font-size:11px" onclick="dismissedToasts.add('${esc(j.job_id)}');renderJobProgress();">Dismiss</button>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function showEphemeralToast(title, msg, kind) {
+  const dock = document.getElementById('toastDock');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<div class="toast-top"><strong style="color:${kind==='done'?'var(--green)':'var(--cyan)'}">${esc(title)}</strong></div><div class="toast-msg">${esc(msg)}</div>`;
+  dock.prepend(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+async function resetSession() {
+  await fetch('/api/session/reset', { method: 'POST' });
+  showApproval(null);
+  document.getElementById('statusText').textContent = 'Session reset';
+  await refresh();
+}
+
+async function sendApproval(approved) {
+  document.getElementById('statusText').textContent = approved ? 'Executing approved tool…' : 'Denying tool…';
+  showApproval(null);
+  try {
+    const res = await fetch('/api/approve', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ approved })
+    });
+    const out = await res.json();
+    if (!res.ok) appendMsgDom('assistant', 'Error: ' + (out.error || res.status));
+    else if (out.pending_approval) showApproval(out.pending_approval);
+    else if (out.final_answer) appendMsgDom('assistant', out.final_answer, out.effort + ' · ' + out.rounds_executed + ' rounds · prefix ' + out.telemetry.prefix_hash);
+  } finally {
+    document.getElementById('statusText').textContent = 'Ready';
+    refresh();
+  }
+}
+
+async function refresh() {
+  const res = await fetch('/api/state');
+  const data = await res.json();
+  appState = data;
+  const s = data.settings || {};
+
+  document.getElementById('wsPath').textContent = data.workspace;
+  document.getElementById('modelLabel').textContent = s.model || data.model;
+  document.getElementById('effortSelect').value = s.effort || 'medium';
+  document.getElementById('effortBadge').textContent = s.effort || 'medium';
+  document.getElementById('effortBadge').className = 'chip ' + (s.effort === 'persistent' ? 'magenta' : '');
+  document.getElementById('permBadge').textContent = s.permission_mode === 'ask' ? 'ask / review' : 'turbo';
+  document.getElementById('permBadge').className = 'chip ' + (s.permission_mode === 'ask' ? 'amber' : 'green');
+  document.getElementById('ctxBudgetLabel').textContent = 'Context: ' + Math.round((s.max_context_tokens || 128000) / 1000) + 'k';
+
+  document.querySelectorAll('.perm-btn').forEach(b => {
+    b.dataset.active = String(b.dataset.perm === (s.permission_mode || 'turbo'));
+  });
+
+  if (data.metrics && data.metrics[0]) {
+    const m = data.metrics[0];
+    const pct = m.prompt_tokens ? Math.round((m.cached_tokens / m.prompt_tokens) * 100) : 0;
+    document.getElementById('cacheHash').textContent = 'prefix: ' + m.prefix_hash;
+    document.getElementById('cacheStats').textContent = pct + '% cached · ' + (m.prompt_tokens + m.completion_tokens).toLocaleString() + ' tok';
+  }
+  showApproval(data.pending_approval || null);
+  if (data.chat_turns && data.chat_turns.length) renderChat(data.chat_turns);
+  renderRight();
+  renderJobProgress();
+  if ((data.local_jobs || []).some(j => !['ready','failed','cancelled'].includes(j.stage))) {
+    ensureJobPolling();
+  }
+}
+
+document.getElementById('form').onsubmit = async (e) => {
+  e.preventDefault();
+  const box = document.getElementById('prompt');
+  const text = box.value.trim();
+  if (!text) return;
+  box.value = '';
+  appendMsgDom('user', text);
+  const btn = document.getElementById('sendBtn');
+  btn.disabled = true;
+  document.getElementById('statusText').textContent = 'Running…';
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt: text, mode })
+    });
+    const out = await res.json();
+    if (!res.ok) {
+      appendMsgDom('assistant', 'Error: ' + (out.error || res.status));
+    } else if (out.pending_approval) {
+      showApproval(out.pending_approval);
+      document.getElementById('statusText').textContent = 'Awaiting approval';
+      return;
+    } else {
+      appendMsgDom(
+        'assistant',
+        out.final_answer || '(completed)',
+        out.effort + ' · ' + out.rounds_executed + ' rounds · saved ' + (out.tokens_saved_by_diet || 0) + ' diet tok · prefix ' + out.telemetry.prefix_hash
+      );
+    }
+  } catch (err) {
+    appendMsgDom('assistant', 'Request failed: ' + err);
+  } finally {
+    btn.disabled = false;
+    if (!document.getElementById('approvalBar').classList.contains('show')) {
+      document.getElementById('statusText').textContent = 'Ready';
+    }
+    refresh();
+  }
+};
+
+refresh();
+</script>
+</body>
+</html>

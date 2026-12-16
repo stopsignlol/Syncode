@@ -1,0 +1,10 @@
+/target
+/.syncode
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.env
+.env.*
+syncode.local.json
+.DS_Store
+Thumbs.db
