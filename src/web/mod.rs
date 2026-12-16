@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum::response::{Html, IntoResponse, Json};
 use axum::routing::{delete, get, post};
 use serde::Deserialize;
@@ -37,6 +37,16 @@ use crate::tools::default_registry;
 use crate::tools::fs::build_repo_map;
 
 const LOCAL_UI_HTML: &str = include_str!("ui.html");
+const LOGO_PNG: &[u8] = include_bytes!("../../assets/logo.png");
+const ICON_PNG: &[u8] = include_bytes!("../../assets/icon.png");
+
+async fn asset_logo() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "image/png")], LOGO_PNG)
+}
+
+async fn asset_icon() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "image/png")], ICON_PNG)
+}
 
 struct AppState {
     base_config: SynCodeConfig,
@@ -718,6 +728,8 @@ pub async fn serve_local_ui(config: SynCodeConfig, port: u16) -> Result<()> {
 
     let app = Router::new()
         .route("/", get(index_html))
+        .route("/assets/logo.png", get(asset_logo))
+        .route("/assets/icon.png", get(asset_icon))
         .route("/api/state", get(get_state))
         .route("/api/chat", post(post_chat))
         .route("/api/side-question", post(post_side_question))

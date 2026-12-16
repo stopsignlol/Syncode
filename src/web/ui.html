@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SynCode · Syntax.rip Harness</title>
+<title>SynCode</title>
+<link rel="icon" type="image/png" href="/assets/icon.png">
 <style>
   :root{
     --bg:#0c0d10;
@@ -11,19 +12,19 @@
     --surface:#16171c;
     --surface2:#1c1e24;
     --soft:rgba(255,255,255,.045);
-    --soft2:rgba(255,255,255,.08);
-    --line:rgba(255,255,255,.068);
-    --line2:rgba(255,255,255,.13);
+    --soft2:rgba(255,255,255,.075);
+    --line:rgba(255,255,255,.065);
+    --line2:rgba(255,255,255,.12);
     --text:#f2f3f5;
     --text2:#b4b7c2;
     --dim:#767985;
-    --cyan:#18c8ff;
-    --blue:#2b7fff;
+    --accent:#2b7fff;
     --violet:#8342ff;
     --magenta:#f03284;
-    --amber:#f5b014;
+    --gold:#f5b014;
     --green:#2ec96b;
     --red:#ef4444;
+    --grad:linear-gradient(90deg,#00c2ff 0%,#1a5bff 32%,#7b1eff 58%,#ff2e88 82%,#ffb800 100%);
     --sans:"SF Pro Text","Segoe UI",system-ui,-apple-system,sans-serif;
     --mono:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace;
     color-scheme:dark;
@@ -31,1522 +32,1432 @@
   *{box-sizing:border-box}
   html,body{height:100%}
   body{
-    margin:0;height:100dvh;overflow:hidden;
-    background:var(--bg);color:var(--text);
-    font:14px/1.6 var(--sans);
-    -webkit-font-smoothing:antialiased;
-    display:grid;grid-template-columns:256px minmax(0,1fr) 372px;
+    margin:0;background:var(--bg);color:var(--text);font:14px/1.64 var(--sans);
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+    height:100dvh;overflow:hidden;
+    display:grid;grid-template-columns:252px 1fr;grid-template-areas:"side main";
   }
+  svg.ic{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+  svg.ic-sm{width:13px;height:13px}
   ::-webkit-scrollbar{width:5px;height:5px}
   ::-webkit-scrollbar-track{background:transparent}
-  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.11);border-radius:99px}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:99px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.18)}
+  :where(button,input,textarea,select){font:inherit;color:inherit}
+  :where(button,summary){cursor:pointer}
+  :focus-visible{outline:2px solid #a89cff;outline-offset:2px}
 
-  aside.side{
-    background:var(--side);border-right:1px solid var(--line);
-    padding:15px 12px 13px;display:flex;flex-direction:column;gap:11px;
-    overflow:auto;user-select:none;
+  /* Sidebar — exact Trace borderless Antigravity feel */
+  body>aside:first-child{
+    grid-area:side;background:var(--side);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;padding:16px 12px 14px;overflow:hidden;user-select:none;
   }
-  .brand{display:flex;align-items:center;gap:10px;padding:2px 6px 4px}
-  .brand-word{font-size:15.5px;font-weight:700;letter-spacing:-.025em;color:#fff}
-  .pill{font-size:10.5px;font-weight:650;padding:2px 8px;border-radius:999px;background:rgba(131,66,255,.18);color:#c4b5fd}
-  .sec{font-size:10.5px;font-weight:650;letter-spacing:.08em;color:var(--dim);text-transform:uppercase;padding:0 6px}
-  .modes{display:grid;gap:3px}
+  .brand-row{
+    display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:6px 8px;
+    background:transparent;border:0;color:inherit;border-radius:10px;transition:background .18s;text-align:left;
+  }
+  .brand-row:hover{background:#ffffff06}
+  .brand-logo{width:24px;height:24px;object-fit:contain;display:block;transition:transform .35s cubic-bezier(.22,1,.36,1),filter .35s}
+  .brand-row:hover .brand-logo{transform:scale(1.07);filter:brightness(1.15)}
+  .brand-word{font-size:15.5px;font-weight:650;letter-spacing:-.3px;color:#fff}
+
+  .new-btn{
+    width:100%;height:36px;display:flex;align-items:center;justify-content:center;gap:8px;
+    margin-bottom:16px;background:var(--soft);border:0;border-radius:999px;
+    color:var(--text);font:500 13px var(--sans);transition:background .15s;
+  }
+  .new-btn:hover{background:var(--soft2);color:#fff}
+
+  .sec-head{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:4px 10px 6px;font-size:11px;font-weight:600;color:var(--dim);letter-spacing:.25px;
+  }
+  .chat-list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px}
+  .chat-item{
+    display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:10px;
+    border:0;background:transparent;color:var(--text2);font-size:13px;transition:background .12s,color .12s;text-align:left;width:100%;
+  }
+  .chat-item:hover{background:var(--soft);color:#fff}
+  .chat-item.active{background:var(--soft2);color:#fff}
+  .chat-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chat-age{font:11px var(--mono);color:var(--dim);flex-shrink:0}
+
+  .side-foot{
+    margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px;
+  }
   .nav-btn{
-    display:flex;align-items:center;justify-content:space-between;gap:8px;
-    width:100%;height:34px;padding:0 11px;border-radius:10px;border:1px solid transparent;
-    background:transparent;color:var(--text2);font:500 13px var(--sans);cursor:pointer;
-    transition:background .12s,color .12s,border-color .12s;
+    display:flex;align-items:center;gap:9px;width:100%;height:35px;text-align:left;padding:0 11px;
+    background:transparent;border:0;border-radius:10px;color:var(--text2);
+    font:500 13px var(--sans);transition:background .12s,color .12s;
   }
   .nav-btn:hover{background:var(--soft);color:#fff}
-  .nav-btn[data-active="true"]{background:var(--soft2);border-color:var(--line2);color:#fff}
-  .dot-tag{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .nav-btn .cnt{margin-left:auto;font:11px var(--mono);color:var(--dim)}
 
-  .ctrl-group{display:grid;gap:6px;padding:0 4px}
-  select,input[type="text"],textarea{
-    background:var(--surface);border:1px solid var(--line2);border-radius:10px;
-    color:var(--text);font:12.5px var(--sans);padding:7px 10px;outline:none;width:100%;
-  }
-  select:focus,input[type="text"]:focus,textarea:focus{border-color:var(--cyan)}
-
-  .perm-row{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-  .perm-btn{
-    padding:7px 8px;border-radius:10px;border:1px solid var(--line);
-    background:var(--surface);color:var(--text2);font:600 12px var(--sans);cursor:pointer;
-  }
-  .perm-btn[data-active="true"][data-perm="ask"]{border-color:rgba(245,176,20,.65);background:rgba(245,176,20,.14);color:var(--amber)}
-  .perm-btn[data-active="true"][data-perm="turbo"]{border-color:rgba(46,201,107,.55);background:rgba(46,201,107,.13);color:var(--green)}
-
-  .card{
-    padding:10px 12px;border-radius:12px;background:var(--surface);
-    border:1px solid var(--line);font-size:12px;color:var(--text2);display:grid;gap:4px;
-  }
-  .card strong{color:#fff;font-size:12.5px;font-weight:600}
-  .card code{font:11.5px var(--mono);color:var(--cyan);overflow-wrap:anywhere}
-  .side-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:4px}
-
-  /* Main stage */
-  main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+  /* Main Stage */
+  main{grid-area:main;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
   .topbar{
-    height:52px;padding:0 18px;border-bottom:1px solid var(--line);
-    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;
+    height:50px;display:flex;align-items:center;justify-content:space-between;padding:0 16px 0 24px;
+    border-bottom:1px solid #ffffff0b;flex-shrink:0;user-select:none;
+    background:linear-gradient(180deg,#ffffff03,transparent);gap:12px;
   }
-  .crumb{display:flex;align-items:center;gap:7px;min-width:0;font-size:13px;color:var(--dim)}
-  .crumb b{color:#fff;font-weight:600}
-  .chip{
-    display:inline-flex;align-items:center;gap:5px;height:25px;padding:0 9px;border-radius:999px;
-    background:var(--soft);border:1px solid var(--line);font:11.5px var(--mono);color:var(--text2);
+  .crumb{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:8px;min-width:0}
+  .crumb b{color:#d9d9e0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:380px}
+  .top-right{display:flex;align-items:center;gap:4px;flex:none}
+  .topbar button{
+    height:30px;padding:0 10px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    background:transparent;border:1px solid transparent;color:#aaaab5;font:500 12.5px var(--sans);
+    transition:background .18s,color .18s,transform .16s,border-color .18s;
   }
-  .chip.cyan{color:var(--cyan);border-color:rgba(24,200,255,.32)}
-  .chip.amber{color:var(--amber);border-color:rgba(245,176,20,.38)}
-  .chip.green{color:var(--green);border-color:rgba(46,201,107,.38)}
-  .chip.magenta{color:var(--magenta);border-color:rgba(240,50,132,.4)}
-  .top-actions{display:flex;align-items:center;gap:7px}
-  .ghost-btn{
-    height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);
-    background:var(--soft);color:var(--text2);font:500 12px var(--sans);cursor:pointer;
-  }
-  .ghost-btn:hover{background:var(--soft2);color:#fff}
+  .topbar button:hover{background:#ffffff0c;color:#f6f6f9;border-color:#ffffff08}
+  .topbar button:active,.ctrl-pill:active,.brand-row:active{transform:scale(.95)}
+  .topbar button[aria-expanded="true"]{background:#a497ff18;color:#c5bcff;border-color:#b2a3ff24}
 
-  .stream{flex:1;overflow:auto;padding:24px 24px 16px}
-  .col{max-width:780px;margin:0 auto;display:grid;gap:12px;align-content:start}
-  .welcome{margin:56px auto 0;max-width:580px;text-align:center}
-  .welcome h2{margin:10px 0 6px;font-size:21px;letter-spacing:-.025em}
-  .welcome p{margin:0 0 20px;color:var(--dim);font-size:13.5px}
-  .quick-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-  .quick-pill{
-    padding:8px 14px;border-radius:999px;background:var(--soft);border:1px solid var(--line);
-    color:var(--text2);font:12.5px var(--sans);cursor:pointer;transition:.12s;
+  .status-pill{
+    display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 11px;border-radius:999px;
+    background:var(--soft);border:1px solid var(--line);color:var(--text2);font:12px var(--mono);
   }
-  .quick-pill:hover{background:var(--soft2);border-color:var(--line2);color:#fff}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0}
+  .dot.busy{background:var(--accent);animation:pulse 1.1s infinite}
+  .dot.ask{background:var(--gold)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 
-  .msg{
-    padding:13px 16px;border-radius:14px;background:var(--surface);
-    border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;
-  }
-  .msg.user{background:rgba(131,66,255,.11);border-color:rgba(131,66,255,.32)}
-  .msg small{display:block;color:var(--dim);font:600 11px var(--mono);margin-bottom:5px}
+  .context-gauge{display:flex;align-items:center;gap:7px;font:12px var(--mono);font-variant-numeric:tabular-nums}
+  .context-gauge svg{width:18px;height:18px}
+  .context-gauge .track{stroke:#3a3d46;fill:none;stroke-width:2.6}
+  .context-gauge .fill{stroke:#8b7cf7;fill:none;stroke-width:2.6;stroke-linecap:round;transition:stroke-dasharray .5s ease-out}
 
-  .approval-bar{
-    margin:0 20px 10px;padding:13px 15px;border-radius:14px;
-    background:rgba(245,176,20,.08);border:1px solid rgba(245,176,20,.45);
-    display:none;gap:10px;
-  }
-  .approval-bar.show{display:grid}
-  .approval-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;font-weight:650;color:var(--amber)}
-  .approval-args{
-    margin:0;padding:8px 10px;border-radius:9px;background:rgba(0,0,0,.35);
-    font:11.5px/1.45 var(--mono);color:var(--text2);max-height:140px;overflow:auto;
-  }
-  .approval-btns{display:flex;gap:8px}
-  .btn-primary{
-    padding:7px 14px;border-radius:9px;border:0;background:var(--green);
-    color:#07130b;font:650 12.5px var(--sans);cursor:pointer;
-  }
-  .btn-blue{
-    padding:7px 14px;border-radius:9px;border:0;background:var(--blue);
-    color:#fff;font:650 12.5px var(--sans);cursor:pointer;
-  }
-  .btn-danger{
-    padding:7px 14px;border-radius:9px;border:1px solid rgba(240,50,132,.5);
-    background:rgba(240,50,132,.14);color:#ff7eb3;font:650 12.5px var(--sans);cursor:pointer;
-  }
+  section#stage{flex:1;overflow:auto;padding:28px 24px 20px}
+  .col{max-width:760px;margin:0 auto;width:100%;display:flex;flex-direction:column}
 
-  footer{padding:10px 20px 16px;border-top:1px solid var(--line);flex-shrink:0}
-  .composer-wrap{max-width:780px;margin:0 auto;display:grid;gap:7px}
+  /* Clean Centered Welcome (exact Trace look) */
+  .welcome{margin:78px auto 0;max-width:560px;text-align:center}
+  .welcome-logo{width:54px;height:54px;object-fit:contain;margin:0 auto 14px;display:block}
+  .welcome h1{margin:0 0 8px;font-size:22px;font-weight:650;letter-spacing:-.4px;color:#fff}
+  .welcome p{margin:0 0 24px;color:var(--dim);font-size:13.8px}
+  .quick-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}
+  .quick-card{
+    padding:9px 15px;border-radius:999px;background:var(--soft);border:1px solid var(--line);
+    color:var(--text2);font:13px var(--sans);transition:.14s;display:inline-flex;align-items:center;gap:8px;
+  }
+  .quick-card:hover{background:var(--soft2);border-color:var(--line2);color:#fff}
+
+  /* Conversation Stream */
+  .turn-user{
+    align-self:flex-end;max-width:82%;margin:0 0 22px;padding:11px 17px;border-radius:20px;
+    background:var(--soft2);border:1px solid var(--line);color:var(--text);
+    white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.58;
+  }
+  .turn-ai{margin:0 0 26px;display:flex;flex-direction:column;gap:6px}
+  .prose{color:var(--text);font-size:14.3px;line-height:1.72;overflow-wrap:anywhere;padding:2px}
+  .prose p{margin:0 0 11px} .prose p:last-child{margin-bottom:0}
+  .prose h2,.prose h3{margin:16px 0 7px;font-weight:650;color:#fff;letter-spacing:-.2px}
+  .prose h2{font-size:17px} .prose h3{font-size:15px}
+  .prose ul,.prose ol{margin:6px 0 11px 20px;padding:0}
+  .prose li{margin:4px 0}
+  .prose blockquote{margin:10px 0;padding:8px 14px;border-left:2px solid var(--line2);background:var(--soft);border-radius:0 10px 10px 0;color:var(--text2)}
+  .prose code{background:var(--soft2);border-radius:6px;padding:1.5px 6px;font:12.5px var(--mono);color:#e7e9f0}
+  .code-block{margin:12px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0e1014}
+  .code-bar{display:flex;justify-content:space-between;align-items:center;padding:6px 14px;background:rgba(255,255,255,.03);border-bottom:1px solid var(--line);font:11.5px var(--mono);color:var(--dim)}
+  .code-block pre{margin:0;padding:13px 15px;overflow:auto;font:12.5px/1.56 var(--mono);color:#dcdce5}
+  .code-block pre code{background:none;padding:0;color:inherit}
+  .turn-foot{display:flex;align-items:center;gap:6px;padding-top:4px;color:var(--dim);font:11px var(--mono)}
+
+  /* Approval Banner (Ask Mode — clean Trace surface style) */
+  .approval-card{
+    max-width:760px;margin:0 auto 12px;width:100%;padding:14px 16px;border-radius:16px;
+    background:var(--surface);border:1px solid rgba(245,176,20,.45);display:none;flex-direction:column;gap:10px;
+  }
+  .approval-card.show{display:flex}
+  .approval-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:600;color:var(--gold)}
+  .approval-pre{margin:0;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font:12px/1.5 var(--mono);color:var(--text2);max-height:150px;overflow:auto}
+
+  /* Signature Trace Floating Composer + Upward Pill Popovers */
+  footer#composer-wrap{padding:6px 24px 18px;flex-shrink:0}
   .composer{
-    display:flex;align-items:flex-end;gap:10px;background:var(--surface);
-    border:1px solid var(--line2);border-radius:16px;padding:10px 12px;
+    max-width:760px;margin:0 auto;background:var(--surface);border:1px solid var(--line2);
+    border-radius:22px;padding:13px 15px 10px;position:relative;
+    box-shadow:0 12px 36px rgba(0,0,0,.35);transition:border-color .16s;
   }
+  .composer:focus-within{border-color:rgba(255,255,255,.22)}
   .composer textarea{
-    flex:1;background:transparent;border:0;padding:2px 4px;resize:none;
-    color:#fff;font:14px/1.5 var(--sans);max-height:160px;
+    width:100%;resize:none;border:0;background:transparent;color:var(--text);
+    font:14px/1.55 var(--sans);min-height:36px;max-height:200px;padding:0 2px 10px;outline:none;
   }
-  .send{
-    height:34px;padding:0 16px;border-radius:10px;border:0;
-    background:var(--violet);color:#fff;font:600 13px var(--sans);cursor:pointer;flex-shrink:0;
-  }
-  .send:disabled{opacity:.45;cursor:not-allowed}
-  .foot-meta{display:flex;justify-content:space-between;font:11.5px var(--mono);color:var(--dim);padding:0 4px}
+  .composer textarea::placeholder{color:var(--dim)}
+  .comp-bar{display:flex;align-items:center;gap:8px}
+  .pill-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;position:relative}
+  .pill-wrap{position:relative}
 
-  /* Right Inspector Drawer */
-  aside.right{
-    background:var(--side);border-left:1px solid var(--line);
-    padding:13px 12px;display:flex;flex-direction:column;gap:12px;overflow:hidden;
+  .ctrl-pill{
+    display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;
+    background:var(--soft);border:1px solid transparent;color:var(--text2);font:500 12px var(--sans);
+    transition:.13s;white-space:nowrap;
   }
-  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-  .tabs button{
-    padding:7px 4px;border-radius:9px;border:1px solid var(--line);
-    background:var(--surface);color:var(--text2);font:600 11.5px var(--sans);cursor:pointer;
-  }
-  .tabs button[data-active="true"]{border-color:var(--cyan);color:#fff;background:rgba(24,200,255,.1)}
-  .right-scroll{flex:1;overflow:auto;display:grid;gap:9px;align-content:start}
-  .item{
-    padding:11px 12px;border-radius:12px;background:var(--surface);
-    border:1px solid var(--line);display:grid;gap:6px;
-  }
-  .itemTop{display:flex;justify-content:space-between;align-items:center;gap:6px;font:700 10.5px var(--mono);text-transform:uppercase}
-  .sev-critical{color:var(--magenta)}.sev-high{color:var(--amber)}.sev-medium{color:var(--violet)}.sev-low{color:var(--cyan)}
-  .item strong{font-size:13px;color:#fff}
-  .item code{font:11px var(--mono);color:var(--cyan);overflow-wrap:anywhere}
-  .item p{margin:0;font-size:12px;color:var(--text2)}
-  .btns{display:flex;gap:6px;margin-top:3px}
-  .btns button{
-    flex:1;padding:6px 8px;border-radius:8px;border:1px solid var(--line2);
-    background:var(--surface2);color:#fff;font:600 11.5px var(--sans);cursor:pointer;
-  }
-  .btns button.merge{border-color:rgba(46,201,107,.45);color:#4ade80}
-  .btns button.undo{border-color:rgba(240,50,132,.42);color:#ff7eb3}
-  .btns button.draft{border-color:rgba(24,200,255,.45);color:var(--cyan)}
-  .mini-form{display:grid;gap:6px;padding:10px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
-  .mini-form button{padding:7px;border-radius:8px;border:0;background:var(--blue);color:#fff;font:600 12px var(--sans);cursor:pointer}
+  .ctrl-pill:hover,.ctrl-pill.open{background:var(--soft2);border-color:var(--line);color:#fff}
+  .ctrl-pill.persist{color:#7cc4ff;background:rgba(43,127,255,.14)}
+  .ctrl-pill.selected{background:#a497ff18;color:#cec5ff}
 
-  /* Modals */
-  .modal-bg{
-    position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(5px);
-    display:none;align-items:center;justify-content:center;z-index:60;padding:20px;
+  .send-cluster{display:flex;align-items:center;gap:4px;margin-left:auto;flex-shrink:0}
+  .send-btn{
+    width:32px;height:32px;border-radius:50%;border:0;background:#f2f3f5;color:#0c0d10;
+    display:grid;place-items:center;transition:.14s;flex-shrink:0;
   }
-  .modal-bg.open{display:flex}
-  .modal{
-    width:min(760px,100%);max-height:90dvh;overflow:auto;
-    background:var(--side);border:1px solid var(--line2);border-radius:16px;
-    padding:18px 20px;display:grid;gap:14px;
-  }
-  .modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
-  .modal-head h3{margin:0;font-size:16px}
-  .modal-tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);padding-bottom:10px}
-  .modal-tabs button{
-    padding:7px 14px;border-radius:9px;border:1px solid var(--line);
-    background:var(--surface);color:var(--text2);font:600 12.5px var(--sans);cursor:pointer;
-  }
-  .modal-tabs button[data-active="true"]{border-color:var(--cyan);color:#fff;background:rgba(24,200,255,.12)}
-  .field{display:grid;gap:5px}
-  .field label{font-size:12px;font-weight:600;color:var(--text2)}
-  .checks{display:grid;gap:8px;font-size:13px;color:var(--text2)}
-  .checks label{display:flex;align-items:center;gap:8px;cursor:pointer}
-  .report-pre{
-    margin:0;padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);
-    font:12px/1.5 var(--mono);color:var(--text);white-space:pre-wrap;max-height:55dvh;overflow:auto;
-  }
+  .send-btn:hover:not(:disabled){background:#fff;transform:scale(1.04)}
+  .send-btn:disabled{opacity:.3;cursor:not-allowed}
+  .send-btn.persist{background:var(--accent);color:#fff}
 
-  /* Local Models UI */
-  .hw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
-  .hw-box{padding:9px 11px;border-radius:10px;background:var(--surface);border:1px solid var(--line);display:grid;gap:2px}
-  .hw-box span{font:600 10.5px var(--mono);color:var(--dim);text-transform:uppercase}
-  .hw-box strong{font-size:12.5px;color:#fff}
-  .search-row{display:flex;gap:8px}
-  .hf-list{display:grid;gap:8px;max-height:360px;overflow:auto}
-  .hf-repo{padding:11px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);display:grid;gap:8px}
-  .hf-repo-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  /* Floating Upward Popover Menus */
+  .pop-menu{
+    position:absolute;left:0;bottom:calc(100% + 10px);z-index:60;
+    background:#191a20;border:1px solid var(--line2);border-radius:18px;
+    box-shadow:0 20px 52px rgba(0,0,0,.72);padding:8px;display:none;
+  }
+  .pop-menu.open{display:block;animation:popIn .12s ease-out}
+  @keyframes popIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  #pop-model{width:304px;max-height:360px;overflow:auto}
+  #pop-workflow{width:264px}
+  #pop-effort{width:324px;padding:14px}
+  #pop-ctx{width:268px;padding:12px}
+
+  .pop-sec{font:600 11px var(--mono);color:var(--dim);padding:5px 8px 6px;display:flex;justify-content:space-between;align-items:center}
+  .pop-row{
+    width:100%;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:11px;
+    background:transparent;border:0;color:var(--text2);text-align:left;font:500 13px var(--sans);transition:.12s;
+  }
+  .pop-row:hover,.pop-row.active{background:var(--soft2);color:#fff}
+  .pop-row .sub{font-size:11px;color:var(--dim);display:block;font-weight:400;margin-top:1px}
+  .pop-row .chk{margin-left:auto;color:#fff}
+
+  /* Trace's Signature Concentric Gradient Effort Slider */
+  .eff-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .eff-name{font-size:14px;font-weight:650;color:#fff;letter-spacing:-.2px}
+  .eff-desc{font-size:11.5px;color:var(--dim);margin-top:1px}
+  .slider-track{
+    --r:0.2;
+    position:relative;height:28px;border-radius:999px;background:rgba(255,255,255,.06);
+    border:1px solid var(--line);overflow:hidden;
+  }
+  .slider-fill{
+    position:absolute;left:0;top:0;height:26px;border-radius:999px;background:var(--grad);
+    width:calc(26px + (100% - 26px) * var(--r));pointer-events:none;transition:width .16s cubic-bezier(.22,1,.36,1);
+  }
+  .slider-dot{
+    position:absolute;top:50%;width:4px;height:4px;border-radius:50%;
+    background:rgba(255,255,255,.45);transform:translate(-50%,-50%);z-index:2;pointer-events:none;
+  }
+  #effort-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:4}
+  .slider-thumb{
+    position:absolute;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;
+    left:calc(3px + (100% - 26px) * var(--r));
+    box-shadow:0 1px 4px rgba(0,0,0,.45);z-index:3;pointer-events:none;
+    transition:left .16s cubic-bezier(.22,1,.36,1);
+  }
+  .eff-labels{display:flex;justify-content:space-between;margin-top:7px;font-size:10px;letter-spacing:.02em;color:var(--dim)}
+  .eff-labels span.active{color:#c5bcff;font-weight:600}
+
+  /* Collapsible Right Workspace Dock (like Trace #browser-dock — hidden by default!) */
+  #work-dock{
+    position:fixed;inset:50px 0 0 auto;width:min(38vw,460px);z-index:40;
+    display:none;flex-direction:column;background:var(--side);border-left:1px solid var(--line2);overflow:hidden;
+  }
+  body.docking #work-dock{display:flex}
+  @media(min-width:1160px){body.docking :is(#stage,#composer-wrap){margin-right:min(38vw,460px)}}
+  .dock-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .dock-tabs{display:inline-flex;gap:3px;padding:3px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+  .dock-tabs button{padding:5px 11px;border-radius:999px;border:0;background:transparent;color:var(--dim);font:500 12px var(--sans)}
+  .dock-tabs button.active{background:var(--soft2);color:#fff}
+  .dock-body{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+
+  /* Trace's Exact 2-Column App Sheet Dialog (`960px x 690px`) */
+  dialog{background:#18191f;color:var(--text);border:1px solid var(--line2);border-radius:20px;padding:24px;width:min(580px,94%);box-shadow:0 24px 60px rgba(0,0,0,.8)}
+  dialog::backdrop{background:rgba(5,6,8,.78);backdrop-filter:blur(4px)}
+  dialog.app-sheet{position:relative}
+  dialog.app-sheet[open]{
+    width:min(960px,94vw);height:min(690px,88dvh);padding:0;
+    display:grid;grid-template-columns:196px minmax(0,1fr);overflow:hidden;background:var(--bg);
+  }
+  .sheet-bar{display:flex;flex-direction:column;padding:20px 12px 14px;background:var(--side);border-right:1px solid var(--line);overflow:auto}
+  .sheet-brand{display:flex;align-items:center;gap:9px;padding:2px 10px 14px}
+  .sheet-brand img{width:22px;height:22px;object-fit:contain}
+  .sheet-brand span{font-size:15px;font-weight:650;letter-spacing:-.3px;color:#fff}
+  #app-sheet-tabs{display:flex;flex-direction:column;gap:2px}
+  #app-sheet-tabs .tab{
+    display:flex;align-items:center;gap:9px;text-align:left;border:0;border-radius:9px;padding:9px 11px;
+    background:transparent;color:var(--text2);font:500 13px var(--sans);transition:.12s;
+  }
+  #app-sheet-tabs .tab:hover{background:var(--soft);color:#fff}
+  #app-sheet-tabs .tab.active{color:#fff;background:var(--soft2)}
+  #app-sheet-close{
+    position:absolute;top:14px;right:14px;z-index:6;width:32px;height:32px;border-radius:50%;
+    background:#000;border:1px solid rgba(255,255,255,.55);color:#fff;display:grid;place-items:center;transition:.16s;
+  }
+  #app-sheet-close:hover{background:#1d1e26;border-color:#fff;transform:scale(1.06)}
+  .sheet-body{overflow:auto;padding:24px 56px 24px 26px;scrollbar-gutter:stable both-edges}
+
+  /* Shared Trace Surface Components */
+  .page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .page-head h2{margin:0;font-size:18px;font-weight:650;letter-spacing:-.3px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:12px;min-width:0;overflow-wrap:anywhere}
+  .card h3{margin:0 0 8px;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+  .grid2 .card{margin:0}
+  .setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+  .setting-row:first-of-type{border-top:0;padding-top:4px}
+  .setting-row b{display:block;font-size:13.5px;font-weight:550;color:#fff}
+  .setting-row span{font-size:12px;color:var(--dim)}
+  .setting-row input[type=checkbox]{
+    appearance:none;margin:0;width:36px;height:21px;flex:none;border-radius:20px;background:#36373e;cursor:pointer;transition:background .2s;position:relative;
+  }
+  .setting-row input[type=checkbox]:before{
+    content:"";display:block;margin:3px;width:15px;height:15px;background:#eeeff5;border-radius:50%;transition:transform .2s;
+  }
+  .setting-row input[type=checkbox]:checked{background:#806cee}
+  .setting-row input[type=checkbox]:checked:before{transform:translateX(15px)}
+
+  .choice-set{display:inline-flex;gap:3px;padding:3px;border-radius:11px;background:#ffffff06;border:1px solid var(--line)}
+  .choice-set button{font:12px var(--sans);color:var(--text2);padding:5px 10px;border:0;border-radius:8px;background:transparent;transition:.16s}
+  .choice-set button[aria-pressed="true"],.choice-set button:hover{color:#fff;background:var(--soft2)}
+
+  .btn,input.inp,select.inp,textarea.inp{
+    background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:999px;
+    font:13px var(--sans);padding:7px 14px;outline:none;
+  }
+  input.inp,select.inp,textarea.inp{border-radius:11px;width:100%}
+  select.inp option{background:#18191f;color:var(--text)}
+  .btn{font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:.12s}
+  .btn:hover:not(:disabled){background:var(--soft2);border-color:var(--line2)}
+  .btn.primary{background:#f2f3f5;color:#0c0d10;border-color:#f2f3f5;font-weight:600}
+  .btn.primary:hover:not(:disabled){background:#fff}
+  .btn.danger{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.3);color:var(--red)}
+  .btn.sm{padding:5px 11px;font-size:12px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .hint{font-size:12.5px;color:var(--dim)}
+  .tag{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font:11px var(--mono);background:var(--soft);color:var(--text2)}
+  .tag.ok{color:var(--green);background:rgba(46,201,107,.12)}
+  .tag.blue{color:#60a5fa;background:rgba(43,127,255,.14)}
+  .tag.warn{color:var(--gold);background:rgba(245,176,20,.14)}
+  .tag.err{color:var(--magenta);background:rgba(240,50,132,.14)}
+  .tag.violet{color:#c4b5fd;background:rgba(131,66,255,.18)}
+  .ico-btn{background:transparent;border:0;color:var(--dim);padding:5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center}
+  .ico-btn:hover{background:var(--soft2);color:#fff}
+
+  .meter{height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;width:100%}
+  .meter>i{display:block;height:100%;background:var(--grad);transition:width .25s ease;border-radius:999px}
+  .meter>i.done{background:var(--green)}
+  .meter>i.fail{background:var(--red)}
+
   .quant-row{
-    display:flex;align-items:center;justify-content:space-between;gap:10px;
-    padding:8px 10px;border-radius:9px;background:var(--bg);border:1px solid var(--line);
-    font-size:12px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:10px 12px;border-radius:11px;background:var(--bg);border:1px solid var(--line);margin-top:7px;
   }
-  .badge{font:700 10.5px var(--mono);padding:2px 7px;border-radius:999px;display:inline-block}
-  .b-gpu{background:rgba(46,201,107,.16);color:var(--green)}
-  .b-hybrid{background:rgba(24,200,255,.16);color:var(--cyan)}
-  .b-cpu{background:rgba(245,176,20,.16);color:var(--amber)}
-  .b-large{background:rgba(240,50,132,.16);color:var(--magenta)}
-  .b-rec{background:rgba(131,66,255,.22);color:#c4b5fd}
 
-  /* Progress Bar & Persistent Floating Toast Dock */
-  .prog-track{height:6px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;width:100%}
-  .prog-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .25s ease}
-  .prog-fill.done{background:var(--green)}
-  .prog-fill.fail{background:var(--magenta)}
-
+  /* Persistent Floating Bottom-Right Toast Dock (stays visible when Settings closes!) */
   .toast-dock{
     position:fixed;right:18px;bottom:18px;z-index:90;
-    width:min(360px,calc(100vw - 36px));display:grid;gap:8px;pointer-events:none;
+    width:min(368px,calc(100vw - 36px));display:flex;flex-direction:column;gap:8px;pointer-events:none;
   }
   .toast{
-    pointer-events:auto;padding:12px 14px;border-radius:13px;
-    background:#14161d;border:1px solid var(--line2);
-    box-shadow:0 12px 34px rgba(0,0,0,.55);display:grid;gap:7px;
-    animation:slideUp .18s ease-out;
+    pointer-events:auto;padding:13px 15px;border-radius:16px;
+    background:#191a20;border:1px solid var(--line2);
+    box-shadow:0 18px 46px rgba(0,0,0,.68);display:flex;flex-direction:column;gap:8px;
+    animation:popIn .15s ease-out;
   }
-  @keyframes slideUp{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
-  .toast-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px}
+  .toast-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
   .toast-msg{font:11.5px var(--mono);color:var(--text2);overflow-wrap:anywhere}
-  .toast-actions{display:flex;gap:6px;justify-content:flex-end}
 
-  @media(max-width:1120px){body{grid-template-columns:230px minmax(0,1fr)} aside.right{display:none}}
+  @media(max-width:820px){
+    body{grid-template-columns:1fr;grid-template-rows:auto 1fr;grid-template-areas:"side" "main"}
+    body>aside:first-child{max-height:175px;border-right:0;border-bottom:1px solid var(--line)}
+    .grid2{grid-template-columns:1fr}
+    dialog.app-sheet[open]{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+    .sheet-bar{flex-direction:row;align-items:center;gap:8px;padding:10px}
+    #app-sheet-tabs{flex-direction:row;overflow:auto;white-space:nowrap}
+    .sheet-body{padding:16px}
+  }
 </style>
 </head>
 <body>
-<aside class="side">
-  <div class="brand">
-    <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="synGrad" x1="8" y1="16" x2="56" y2="48" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#00c2ff"/>
-          <stop offset="35%" stop-color="#2b6cff"/>
-          <stop offset="65%" stop-color="#8342ff"/>
-          <stop offset="85%" stop-color="#f03284"/>
-          <stop offset="100%" stop-color="#ffb800"/>
-        </linearGradient>
-      </defs>
-      <path d="M16 22 L32 32 L48 22 M32 32 L32 48" stroke="url(#synGrad)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="16" cy="22" r="5" fill="#0c0d10"/>
-      <circle cx="48" cy="22" r="5" fill="#0c0d10"/>
-      <circle cx="32" cy="48" r="5" fill="#0c0d10"/>
-    </svg>
+
+<aside>
+  <button class="brand-row" onclick="resetSession()" aria-label="SynCode home">
+    <img class="brand-logo" src="/assets/logo.png" alt="">
     <span class="brand-word">SynCode</span>
-    <span class="pill">Rust</span>
-  </div>
+  </button>
 
-  <div class="sec">Agent Mode</div>
-  <div class="modes" id="modes">
-    <button class="nav-btn" data-mode="bugs" data-active="true"><span>Deep Bug Fixer</span><span class="dot-tag" style="background:var(--cyan)"></span></button>
-    <button class="nav-btn" data-mode="security"><span>Security &amp; Audit</span><span class="dot-tag" style="background:var(--magenta)"></span></button>
-    <button class="nav-btn" data-mode="reverse"><span>Reverse Engineering</span><span class="dot-tag" style="background:var(--violet)"></span></button>
-    <button class="nav-btn" data-mode="malware"><span>Malware Static Triage</span><span class="dot-tag" style="background:var(--amber)"></span></button>
-    <button class="nav-btn" data-mode="general"><span>General / Math / Code</span><span class="dot-tag" style="background:var(--green)"></span></button>
-  </div>
+  <button class="new-btn" onclick="resetSession()">
+    <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    <span>New Conversation</span>
+  </button>
 
-  <div class="sec">Effort Level</div>
-  <div class="ctrl-group">
-    <select id="effortSelect" onchange="quickSavePrefs()">
-      <option value="light">Light (8 rounds · low)</option>
-      <option value="medium" selected>Medium (18 rounds)</option>
-      <option value="high">High (32 rounds)</option>
-      <option value="extra_high">Extra High (52 rounds)</option>
-      <option value="ultra">Ultra (Max · 80 rounds)</option>
-      <option value="persistent">Persistent (24/7 Autonomous)</option>
-    </select>
-  </div>
-
-  <div class="sec">Tool Permissions</div>
-  <div class="ctrl-group">
-    <div class="perm-row">
-      <button class="perm-btn" data-perm="ask" data-active="false" onclick="setPerm('ask')">Ask / Review</button>
-      <button class="perm-btn" data-perm="turbo" data-active="true" onclick="setPerm('turbo')">Turbo Auto</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="sec" style="padding:0">Cache &amp; Token Diet</div>
-    <strong id="cacheHash">prefix: ready</strong>
-    <span id="cacheStats">0% cached · 0 tokens</span>
-    <span style="color:var(--green)">FTS5 · JS batch · Outlines · Hooks</span>
+  <div class="sec-head"><span>Workspace</span><span id="ws-short">local</span></div>
+  <div class="chat-list" id="side-nav-list">
+    <button class="chat-item active" id="snav-chat" onclick="closeDock()">
+      <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span class="chat-title">Active Session</span>
+      <span class="chat-age" id="side-prefix">ready</span>
+    </button>
+    <button class="chat-item" onclick="openSheet('findings')">
+      <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span class="chat-title">Findings Board</span>
+      <span class="chat-age" id="cnt-findings">0</span>
+    </button>
+    <button class="chat-item" onclick="openSheet('fixes')">
+      <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
+      <span class="chat-title">Git Fixes &amp; Checkpoints</span>
+      <span class="chat-age" id="cnt-fixes">0</span>
+    </button>
+    <button class="chat-item" onclick="openSheet('local')">
+      <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span class="chat-title">Local Models (HF)</span>
+      <span class="chat-age" id="cnt-local">0</span>
+    </button>
   </div>
 
   <div class="side-foot">
-    <div class="card" style="padding:8px 10px">
-      <strong id="modelLabel" style="font-size:11.5px;overflow-wrap:anywhere">anthropic/claude-sonnet-4.6</strong>
-      <code id="wsPath">local</code>
-    </div>
-    <button class="nav-btn" onclick="openSettings('local')"><span>Local Models (HF)</span><span style="color:var(--cyan)">&#8681;</span></button>
-    <button class="nav-btn" onclick="openSettings('general')"><span>Model &amp; Settings</span><span style="color:var(--dim)">&#9881;</span></button>
+    <button class="nav-btn" onclick="openSheet('memory')">
+      <svg class="ic" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+      <span>Memory &amp; Skills</span>
+      <span class="cnt" id="cnt-mem">0</span>
+    </button>
+    <button class="nav-btn" onclick="openSheet('general')">
+      <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
   </div>
 </aside>
 
 <main>
   <header class="topbar">
-    <div class="crumb">
-      <b>SynCode</b>
-      <span>/</span>
-      <span class="chip cyan" id="modeBadge">bugs</span>
-      <span class="chip" id="effortBadge">medium</span>
-      <span class="chip green" id="permBadge">turbo</span>
-    </div>
-    <div class="top-actions">
-      <span id="statusText" style="font:12px var(--mono);color:var(--dim)">Ready</span>
-      <button class="ghost-btn" onclick="openSideQuestion()" title="Ask a quick question without mutating session history or busting prefix cache">Side Q</button>
-      <button class="ghost-btn" onclick="resetSession()">New Session</button>
+    <div class="crumb"><span>SynCode</span><span>/</span><b id="crumbtitle">Deep Bug Fixer</b></div>
+    <div class="top-right">
+      <button id="sideq-btn" onclick="openSideQ()" title="Ask a cache-preserving side question">
+        <svg class="ic ic-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span>Side Q</span>
+      </button>
+      <button id="dock-toggle" aria-expanded="false" onclick="toggleDock()" title="Toggle Findings & Fix Queue panel">
+        <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>
+        <span>Inspector</span>
+      </button>
+      <button id="context-gauge" class="context-gauge" onclick="openSheet('general')" title="Context & prefix cache telemetry">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="track" cx="12" cy="12" r="9"/><circle class="fill" id="ctx-arc" cx="12" cy="12" r="9" stroke-dasharray="0 56.55" transform="rotate(-90 12 12)"/></svg>
+        <span id="ctx-usage">0% · 128K</span>
+      </button>
+      <button class="status-pill" id="top-status" onclick="openSheet('providers')" title="Provider & connection status">
+        <span class="dot" id="status-dot"></span>
+        <span id="statustext">Ready</span>
+      </button>
     </div>
   </header>
 
-  <div class="stream" id="stream">
-    <div class="col" id="chatCol">
-      <div class="welcome" id="welcomeBox">
-        <h2>Autonomous auditing &amp; surgical fixes.</h2>
-        <p>Unifies byte-identical prefix caching, JS parallel batching, Codex <code>apply_patch</code>, isolated subagents, per-turn rewind checkpoints, exact CVSS 3.1/4.0, FTS5 passive memory, and 1-click local Hugging Face GGUF auto-setup.</p>
-        <div class="quick-grid">
-          <button class="quick-pill" onclick="fillPrompt('Run route_audit and secret_scan across the workspace, verify any concrete auth or secret issues, and record verified findings.')">Audit routes &amp; secrets</button>
-          <button class="quick-pill" onclick="fillPrompt('Hunt for subtle logic bugs or race conditions in the core modules, prove with a test, and queue an isolated Git fix branch.')">Hunt logic bugs</button>
-          <button class="quick-pill" onclick="openSettings('local')">Download a Local HF Model</button>
-        </div>
+  <section id="stage">
+    <div class="col" id="chat-col"></div>
+  </section>
+
+  <div style="padding:0 24px">
+    <div class="approval-card" id="approval-card">
+      <div class="approval-top">
+        <span id="approval-title">Review Required (Ask Mode)</span>
+        <span class="tag warn" id="approval-id"></span>
+      </div>
+      <pre class="approval-pre" id="approval-args"></pre>
+      <div class="row">
+        <button class="btn primary sm" onclick="sendApproval(true)">Approve &amp; Run</button>
+        <button class="btn danger sm" onclick="sendApproval(false)">Deny</button>
       </div>
     </div>
   </div>
 
-  <div class="approval-bar" id="approvalBar">
-    <div class="approval-head">
-      <span id="approvalTitle">Approval Required (Ask Mode)</span>
-      <span style="font:11px var(--mono);color:var(--dim)" id="approvalCallId"></span>
-    </div>
-    <pre class="approval-args" id="approvalArgs"></pre>
-    <div class="approval-btns">
-      <button class="btn-primary" onclick="sendApproval(true)">Approve &amp; Execute</button>
-      <button class="btn-danger" onclick="sendApproval(false)">Deny Tool Call</button>
-    </div>
-  </div>
+  <footer id="composer-wrap">
+    <div class="composer">
+      <textarea id="msg" rows="1" placeholder="Ask SynCode to hunt bugs, audit security, inspect binaries, or patch code…"></textarea>
+      <div class="comp-bar">
+        <div class="pill-group">
+          <div class="pill-wrap">
+            <button class="ctrl-pill" id="trig-model" onclick="togglePop('pop-model', event)"></button>
+            <div class="pop-menu" id="pop-model">
+              <div class="pop-sec"><span id="pop-prov-label">Models</span><button class="ico-btn" onclick="closePops();openSheet('local')" title="Download Local HF Model">+</button></div>
+              <div id="list-models"></div>
+            </div>
+          </div>
 
-  <footer>
-    <div class="composer-wrap">
-      <form class="composer" id="form">
-        <textarea id="prompt" rows="2" placeholder="Audit a codebase, spawn an isolated subagent, apply a multi-file patch, or draft a verified finding report..."></textarea>
-        <button class="send" id="sendBtn" type="submit">Run</button>
-      </form>
-      <div class="foot-meta">
-        <span>Cloud via Syntax.rip · Local GGUF via loopback llama-server · Full history in SQLite</span>
-        <span id="ctxBudgetLabel">Context: 128k</span>
+          <div class="pill-wrap">
+            <button class="ctrl-pill" id="trig-workflow" onclick="togglePop('pop-workflow', event)"></button>
+            <div class="pop-menu" id="pop-workflow">
+              <div class="pop-sec"><span>Workflow Mode</span></div>
+              <div id="list-workflows"></div>
+            </div>
+          </div>
+
+          <div class="pill-wrap">
+            <button class="ctrl-pill" id="trig-effort" onclick="togglePop('pop-effort', event)"></button>
+            <div class="pop-menu" id="pop-effort">
+              <div class="eff-head">
+                <div>
+                  <div class="eff-name" id="eff-name">Medium</div>
+                  <div class="eff-desc" id="eff-desc">Balanced multi-step · 18 rounds</div>
+                </div>
+                <button class="ico-btn" onclick="setEffortIdx(1)" title="Reset to Medium">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                </button>
+              </div>
+              <div class="slider-track" id="eff-track">
+                <div class="slider-fill"></div>
+                <span class="slider-dot" style="left:13px"></span>
+                <span class="slider-dot" style="left:calc(13px + (100% - 26px) * 0.2)"></span>
+                <span class="slider-dot" style="left:calc(13px + (100% - 26px) * 0.4)"></span>
+                <span class="slider-dot" style="left:calc(13px + (100% - 26px) * 0.6)"></span>
+                <span class="slider-dot" style="left:calc(13px + (100% - 26px) * 0.8)"></span>
+                <span class="slider-dot" style="left:calc(100% - 13px)"></span>
+                <div class="slider-thumb"></div>
+                <input type="range" id="effort-range" min="0" max="5" step="1" value="1" oninput="setEffortIdx(Number(this.value))">
+              </div>
+              <div class="eff-labels" id="eff-labels"><span>Light</span><span>Med</span><span>High</span><span>XHigh</span><span>Ultra</span><span>24/7</span></div>
+            </div>
+          </div>
+
+          <div class="pill-wrap">
+            <button class="ctrl-pill" id="trig-ctx" onclick="togglePop('pop-ctx', event)"></button>
+            <div class="pop-menu" id="pop-ctx">
+              <div class="pop-sec"><span>Permissions</span></div>
+              <div style="padding:0 6px 10px">
+                <div class="choice-set" style="width:100%">
+                  <button id="perm-ask" style="flex:1" onclick="setPermission('ask')">Ask / Review</button>
+                  <button id="perm-turbo" style="flex:1" onclick="setPermission('turbo')">Turbo Auto</button>
+                </div>
+              </div>
+              <div class="pop-sec"><span>Max Context</span></div>
+              <div id="list-ctx"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="send-cluster">
+          <button class="send-btn" id="send" onclick="submitPrompt()" title="Send">
+            <svg class="ic ic-sm" viewBox="0 0 24 24" style="stroke-width:2.3"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+          </button>
+        </div>
       </div>
     </div>
   </footer>
 </main>
 
-<aside class="right">
-  <div class="tabs">
-    <button id="tab-fixes" data-active="true" onclick="showTab('fixes')">Fixes</button>
-    <button id="tab-findings" data-active="false" onclick="showTab('findings')">Findings</button>
-    <button id="tab-memory" data-active="false" onclick="showTab('memory')">Memory</button>
-    <button id="tab-ext" data-active="false" onclick="showTab('ext')">Skills/MCP</button>
+<!-- Collapsible Trace-style Inspector Dock (hidden by default so chat stays clean) -->
+<aside id="work-dock">
+  <div class="dock-bar">
+    <div class="dock-tabs">
+      <button id="dtab-findings" class="active" onclick="setDockTab('findings')">Findings</button>
+      <button id="dtab-fixes" onclick="setDockTab('fixes')">Fixes</button>
+      <button id="dtab-plan" onclick="setDockTab('plan')">OPPLAN</button>
+    </div>
+    <button class="ico-btn" onclick="closeDock()" title="Close panel">
+      <svg class="ic ic-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
   </div>
-  <div class="right-scroll" id="rightBody"></div>
+  <div class="dock-body" id="dock-body"></div>
 </aside>
 
-<!-- Settings & Local Models Modal -->
-<div class="modal-bg" id="settingsModal">
-  <div class="modal">
-    <div class="modal-head">
-      <h3>Model &amp; Workspace Settings</h3>
-      <button class="ghost-btn" onclick="closeSettings()">Close (Downloads keep running)</button>
-    </div>
-    <div class="modal-tabs">
-      <button id="mtab-general" data-active="true" onclick="switchModalTab('general')">General &amp; Startup Prompt</button>
-      <button id="mtab-local" data-active="false" onclick="switchModalTab('local')">Local Models (Hugging Face Auto-Setup)</button>
-    </div>
+<!-- Trace's Signature 960x690 2-Column App Sheet -->
+<dialog id="app-sheet" class="app-sheet">
+  <div class="sheet-bar">
+    <div class="sheet-brand"><img src="/assets/logo.png" alt=""><span>SynCode</span></div>
+    <nav id="app-sheet-tabs" aria-label="Settings"></nav>
+  </div>
+  <div class="sheet-body" id="app-sheet-body"></div>
+  <button id="app-sheet-close" type="button" onclick="closeSheet()" aria-label="Close settings" title="Close (downloads keep running)">
+    <svg class="ic ic-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+  </button>
+</dialog>
 
-    <div id="panel-general" style="display:grid;gap:12px">
-      <div class="field">
-        <label for="setProvider">API Provider (Syntax.rip, OpenRouter, or Custom OpenAI-Compatible)</label>
-        <select id="setProvider" onchange="onProviderChange()"></select>
-      </div>
-      <div class="field" id="openrouterKeyWrap" style="display:none">
-        <label for="setOpenRouterKey">OpenRouter API Key (saved locally in workspace SQLite, or set OPENROUTER_API_KEY env)</label>
-        <input type="text" id="setOpenRouterKey" placeholder="sk-or-v1-...">
-      </div>
-      <div class="field">
-        <label for="setModelSelect">Active Model (Cloud / OpenRouter / Custom / Installed Local Model)</label>
-        <select id="setModelSelect" onchange="document.getElementById('setModel').value=this.value"></select>
-        <input type="text" id="setModel" placeholder="Or type any model slug / local/<id>">
-      </div>
-      <div class="mini-form" style="gap:7px">
-        <strong style="font-size:12px">Custom OpenAI-Compatible Providers</strong>
-        <div id="customProvidersList" style="display:grid;gap:5px"></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <input type="text" id="cpName" placeholder="Name (e.g. Together / LM Studio)">
-          <input type="text" id="cpModel" placeholder="Default model slug">
-        </div>
-        <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:6px">
-          <input type="text" id="cpUrl" placeholder="Base URL (e.g. https://api.together.xyz/v1)">
-          <input type="text" id="cpKey" placeholder="API Key (optional for local)">
-        </div>
-        <button type="button" onclick="addCustomProvider()">Add Custom OpenAI-Compatible Provider</button>
-      </div>
-      <div class="field">
-        <label for="setMaxCtx">Max Model Context Window (tokens)</label>
-        <select id="setMaxCtx">
-          <option value="16000">16,000 tokens (local small GPU)</option>
-          <option value="32000">32,000 tokens (frugal)</option>
-          <option value="64000">64,000 tokens</option>
-          <option value="128000">128,000 tokens (default)</option>
-          <option value="200000">200,000 tokens</option>
-          <option value="512000">512,000 tokens</option>
-          <option value="1000000">1,000,000 tokens</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="setStartup">Custom Startup Prompt (sealed into byte-identical prefix alongside AGENTS.md / SYNTAX.md)</label>
-        <textarea id="setStartup" rows="4" placeholder="E.g. Always cite exact file:line numbers, verify auth guards before mutations, and prefer Rust idiomatic patterns..."></textarea>
-      </div>
-      <div class="checks">
-        <label><input type="checkbox" id="setMem" checked> Enable passive <code>claude-mem</code> + FTS5 workspace memory</label>
-        <label><input type="checkbox" id="setJs" checked> Enable JavaScript parallel tool batching (<code>Promise.all([...])</code>)</label>
-        <label><input type="checkbox" id="setSubagents" checked> Enable isolated Subagents (<code>spawn_subagent</code> &amp; independent finding retester)</label>
-      </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px">
-        <button class="ghost-btn" onclick="closeSettings()">Cancel</button>
-        <button class="btn-primary" onclick="saveSettingsModal()">Save &amp; Apply</button>
-      </div>
-    </div>
+<!-- Side Question Dialog (Artex cache-preserving) -->
+<dialog id="sideq-dlg">
+  <h2 style="margin:0 0 6px;font-size:17px">Side Question</h2>
+  <p class="hint" style="margin:0 0 12px">Answers against your sealed workspace context without mutating conversation history or busting prefix cache.</p>
+  <div class="row" style="margin-bottom:12px">
+    <input class="inp" id="sideq-input" style="flex:1" placeholder="e.g. Which file validates session tokens?" onkeydown="if(event.key==='Enter'){event.preventDefault();runSideQ();}">
+    <button class="btn primary" id="sideq-go" onclick="runSideQ()">Ask</button>
+  </div>
+  <div class="prose" id="sideq-out" style="display:none;max-height:42dvh;overflow:auto;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" onclick="$('sideq-dlg').close()">Close</button></div>
+</dialog>
 
-    <div id="panel-local" style="display:none;gap:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="sec" style="padding:0">Detected System Hardware</div>
-        <button class="ghost-btn" onclick="scanHardware()">Rescan GPU / CPU / RAM</button>
-      </div>
-      <div class="hw-grid" id="hwGrid">
-        <div class="hw-box"><span>Scanning…</span><strong>Detecting CPU, RAM &amp; GPU</strong></div>
-      </div>
-
-      <div id="modalJobsWrap" style="display:none;gap:8px"></div>
-
-      <div class="sec" style="padding:0">Installed Local Models</div>
-      <div id="installedLocalList" style="display:grid;gap:6px"></div>
-
-      <div class="sec" style="padding:0">Search &amp; Auto-Setup from Hugging Face (GGUF)</div>
-      <div class="search-row">
-        <input type="text" id="hfSearchInput" placeholder="Search e.g. spark 2.6 4b heretic, qwen3 coder, deepseek, llama..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchHf();}">
-        <button class="btn-blue" onclick="searchHf()" id="hfSearchBtn">Search HF</button>
-      </div>
-      <div class="hf-list" id="hfResults">
-        <div class="card">Search any model name or Hugging Face <code>owner/repo</code> to inspect compatible quantizations for your GPU/RAM and download with automatic setup.</div>
-      </div>
+<!-- Report / Diff Viewer Dialog -->
+<dialog id="viewer-dlg" style="width:min(760px,94vw)">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px">
+    <h2 id="viewer-title" style="margin:0;font-size:17px">Report Draft</h2>
+    <div class="row">
+      <button class="btn sm" onclick="copyViewer()">Copy Markdown</button>
+      <button class="btn sm" onclick="$('viewer-dlg').close()">Close</button>
     </div>
   </div>
-</div>
+  <pre id="viewer-pre" style="margin:0;padding:14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font:12px/1.55 var(--mono);color:var(--text);white-space:pre-wrap;max-height:64dvh;overflow:auto"></pre>
+</dialog>
 
-<!-- Side Question Modal (Artex cache-preserving side drawer) -->
-<div class="modal-bg" id="sideQModal">
-  <div class="modal" style="width:min(580px,100%)">
-    <div class="modal-head">
-      <h3>Side Question (Cache-Preserving)</h3>
-      <button class="ghost-btn" onclick="document.getElementById('sideQModal').classList.remove('open')">Close</button>
-    </div>
-    <p style="margin:0;font-size:12.5px;color:var(--dim)">Ask a quick question against your sealed workspace context without polluting chat history or busting prompt cache.</p>
-    <div class="search-row">
-      <input type="text" id="sideQInput" placeholder="e.g. Which file validates webhook signatures?" onkeydown="if(event.key==='Enter'){event.preventDefault();submitSideQ();}">
-      <button class="btn-blue" onclick="submitSideQ()" id="sideQBtn">Ask</button>
-    </div>
-    <pre class="report-pre" id="sideQAnswer" style="display:none"></pre>
-  </div>
-</div>
-
-<!-- Draft Report / Checkpoint Diff Modal -->
-<div class="modal-bg" id="reportModal">
-  <div class="modal">
-    <div class="modal-head">
-      <h3 id="reportModalTitle">Draft Report</h3>
-      <div style="display:flex;gap:8px">
-        <button class="ghost-btn" onclick="copyReport()">Copy</button>
-        <button class="ghost-btn" onclick="closeReport()">Close</button>
-      </div>
-    </div>
-    <pre class="report-pre" id="reportBody"></pre>
-  </div>
-</div>
-
-<!-- Persistent Background Notification / Download Progress Dock -->
-<div class="toast-dock" id="toastDock"></div>
+<!-- Persistent Floating Background Toast Dock -->
+<div class="toast-dock" id="toast-dock"></div>
 
 <script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtBytes(b){if(!b||b<=0)return'0 B';const u=['B','KB','MB','GB','TB'];let i=0,n=b;while(n>=1024&&i<u.length-1){n/=1024;i++;}return n.toFixed(i>=2?2:0)+' '+u[i];}
+
 const CLOUD_MODELS = [
-  'anthropic/claude-sonnet-4.6',
-  'anthropic/claude-opus-4.6',
-  'deepseek/deepseek-v3.2',
-  'z-ai/glm-5',
-  'minimax/minimax-m2.5',
-  'qwen/qwen3-coder'
+  ['anthropic/claude-sonnet-4.6', 'Claude Sonnet 4.6', 'Fast coding & auditing'],
+  ['anthropic/claude-opus-4.6',   'Claude Opus 4.6',   'Deep reasoning & security'],
+  ['deepseek/deepseek-v3.2',      'DeepSeek V3.2',     'High-value reasoning'],
+  ['z-ai/glm-5',                  'GLM-5',             'Long-context agentic'],
+  ['minimax/minimax-m2.5',        'MiniMax M2.5',      'Token-frugal coding'],
+  ['qwen/qwen3-coder',            'Qwen3 Coder',       'Fast code generation'],
 ];
-let mode = 'bugs', rightTab = 'fixes', currentReportMd = '';
+const WORKFLOWS = [
+  ['bugs',     'Deep Bug Fixer',       'Logic bugs, races & isolated Git fix branches'],
+  ['security', 'Security & Audit',     'Scoped AppSec, CVSS 3.1/4.0, CVE/CWE & PoCs'],
+  ['reverse',  'Reverse Engineering',  'ELF/PE/Mach-O headers, entropy & disasm'],
+  ['malware',  'Malware Static Triage','Strictly non-executing IOC & static analysis'],
+  ['general',  'General / Math / Code','Systems engineering, refactors & research'],
+];
+const EFFORTS = [
+  { id:'light',      label:'Light',      desc:'Fast direct replies · 8 rounds' },
+  { id:'medium',     label:'Medium',     desc:'Balanced multi-step · 18 rounds' },
+  { id:'high',       label:'High',       desc:'Deep investigation · 32 rounds' },
+  { id:'extra_high', label:'Extra High', desc:'Thorough audit · 52 rounds' },
+  { id:'ultra',      label:'Ultra',      desc:'Max thinking · 80 rounds' },
+  { id:'persistent', label:'Persistent', desc:'24/7 autonomous multi-epoch until verified' },
+];
+const CTX_TIERS = [[16000,'16K'],[32000,'32K'],[64000,'64K'],[128000,'128K'],[200000,'200K'],[512000,'512K'],[1000000,'1M']];
+const FINDING_STATUSES = [
+  ['pending_verification', 'Pending Verification', 'warn'],
+  ['verified',             'Verified',             'blue'],
+  ['fixed',                'Fixed',                'violet'],
+  ['reported',             'Reported',             'err'],
+  ['deployed',             'Deployed',             'ok'],
+  ['dismissed',            'Dismissed',            ''],
+];
+const SHEET_TABS = [
+  ['general',   'General'],
+  ['providers', 'Providers & API'],
+  ['local',     'Local Models (HF)'],
+  ['findings',  'Findings Board'],
+  ['fixes',     'Fixes & Checkpoints'],
+  ['memory',    'Memory (FTS5)'],
+  ['skills',    'Skills & MCP'],
+];
+
+let mode = 'bugs', dockTab = 'findings', sheetTab = 'general', sending = false, viewerText = '';
 let findingKindFilter = 'all', findingStatusFilter = 'all';
-let appState = { findings: [], fixes: [], checkpoints: [], plan: [], metrics: [], chat_turns: [], skills: [], plugins: [], memory: [], local_models: [], local_jobs: [], settings: {} };
-let dismissedToasts = new Set();
-let announcedReady = new Set();
-let jobPoller = null;
+let hwCache = null, hfResults = [], hfFilesByRepo = {};
+let dismissedToasts = new Set(), announcedReady = new Set(), jobPoller = null;
+let state = { settings:{}, findings:[], fixes:[], checkpoints:[], plan:[], metrics:[], chat_turns:[], memory:[], skills:[], plugins:[], local_models:[], local_jobs:[] };
 
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
-function fmtBytes(b) {
-  if (!b || b <= 0) return '0 B';
-  const u = ['B','KB','MB','GB','TB'];
-  let i = 0, n = b;
-  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
-  return n.toFixed(i >= 2 ? 2 : 0) + ' ' + u[i];
-}
-
-document.querySelectorAll('#modes button').forEach(btn => {
-  btn.onclick = () => {
-    mode = btn.dataset.mode;
-    document.querySelectorAll('#modes button').forEach(b => b.dataset.active = String(b === btn));
-    document.getElementById('modeBadge').textContent = mode;
-  };
-});
-
-document.getElementById('prompt').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    document.getElementById('form').requestSubmit();
-  }
-});
-
-function fillPrompt(txt) {
-  const box = document.getElementById('prompt');
-  box.value = txt;
-  box.focus();
-}
-
-function showTab(t) {
-  rightTab = t;
-  ['fixes','findings','memory','ext'].forEach(k => {
-    document.getElementById('tab-' + k).dataset.active = String(k === t);
+function fmtMd(text) {
+  let cleaned = String(text || '').trim();
+  const blocks = [];
+  let s = cleaned.replace(/```([\w-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+    const idx = blocks.length;
+    blocks.push('<div class="code-block"><div class="code-bar"><span>' + esc(lang || 'code') + '</span></div><pre><code>' + esc(code.replace(/\n$/, '')) + '</code></pre></div>');
+    return '\x00CB' + idx + '\x00';
   });
-  renderRight();
+  let h = esc(s)
+    .replace(/^### (.+)$/gm, '<h4>$1</h4>')
+    .replace(/^## (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^# (.+)$/gm, '<h2>$1</h2>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, m => '<ul>' + m + '</ul>')
+    .replace(/\n{2,}/g, '</p><p>')
+    .replace(/\n/g, '<br>');
+  h = '<p>' + h + '</p>';
+  blocks.forEach((b, i) => { h = h.replace('\x00CB' + i + '\x00', '</p>' + b + '<p>'); });
+  return h.replace(/<p>\s*<\/p>/g, '');
 }
 
-function renderChat(turns) {
-  const col = document.getElementById('chatCol');
-  if (!turns || !turns.length) return;
-  const welcome = document.getElementById('welcomeBox');
-  if (welcome) welcome.remove();
-  col.innerHTML = '';
-  for (const t of turns) appendMsgDom(t.role, t.content, t.meta);
+// Popover controls
+function closePops(){ document.querySelectorAll('.pop-menu.open').forEach(p=>p.classList.remove('open')); document.querySelectorAll('.ctrl-pill.open').forEach(b=>b.classList.remove('open')); }
+function togglePop(id, ev){
+  ev.stopPropagation();
+  const pop = $(id), was = pop.classList.contains('open');
+  closePops();
+  if (!was) { pop.classList.add('open'); ev.currentTarget.classList.add('open'); }
 }
+document.addEventListener('click', e => { if (!e.target.closest('.pill-wrap')) closePops(); });
 
-function appendMsgDom(role, text, meta) {
-  const welcome = document.getElementById('welcomeBox');
-  if (welcome) welcome.remove();
-  const el = document.createElement('div');
-  el.className = 'msg ' + role;
-  el.innerHTML = '<small>' + (role === 'user' ? 'You' : 'SynCode') + (meta ? ' · ' + esc(meta) : '') + '</small>';
-  const body = document.createElement('div');
-  body.textContent = text;
-  el.appendChild(body);
-  document.getElementById('chatCol').appendChild(el);
-  const s = document.getElementById('stream');
-  s.scrollTop = s.scrollHeight;
-}
+// Composer auto-resize & Enter submit
+$('msg').addEventListener('input', function(){ this.style.height='auto'; this.style.height=Math.min(200,this.scrollHeight)+'px'; });
+$('msg').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submitPrompt(); } });
 
-function showApproval(pending) {
-  const bar = document.getElementById('approvalBar');
-  if (!pending) { bar.classList.remove('show'); return; }
-  document.getElementById('approvalTitle').textContent = 'Review Required: ' + pending.tool_name;
-  document.getElementById('approvalCallId').textContent = pending.call_id;
-  document.getElementById('approvalArgs').textContent = JSON.stringify(pending.arguments, null, 2);
-  bar.classList.add('show');
-}
+function renderComposerPills() {
+  const s = state.settings || {};
+  const model = s.model || CLOUD_MODELS[0][0];
+  const shortModel = model.split('/').pop();
+  const prov = s.active_provider || 'syntax';
+  const provTag = model.startsWith('local/') ? 'Local' : prov === 'openrouter' ? 'OR' : prov.startsWith('custom:') ? 'Custom' : '';
 
-function renderRight() {
-  const wrap = document.getElementById('rightBody');
-  wrap.innerHTML = '';
+  $('trig-model').innerHTML = `<img src="/assets/logo.png" style="width:14px;height:14px;object-fit:contain"><span>${esc(shortModel)}${provTag ? ' · ' + provTag : ''}</span><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>`;
 
-  if (rightTab === 'fixes') {
-    if ((appState.plan || []).length) {
-      const ph = document.createElement('div');
-      ph.className = 'sec';
-      ph.textContent = 'Active OPPLAN Milestones';
-      wrap.appendChild(ph);
-      for (const st of appState.plan) {
-        const c = document.createElement('div');
-        c.className = 'item';
-        c.innerHTML = `<div class="itemTop"><span style="color:var(--cyan)">${esc(st.phase)}</span><span>${esc(st.status)}</span></div><strong>${esc(st.title)}</strong>${st.evidence ? `<p>${esc(st.evidence)}</p>` : ''}`;
-        wrap.appendChild(c);
-      }
-    }
+  const wf = WORKFLOWS.find(w => w[0] === mode) || WORKFLOWS[0];
+  $('crumbtitle').textContent = wf[1];
+  $('trig-workflow').className = 'ctrl-pill' + (mode !== 'general' ? ' selected' : '');
+  $('trig-workflow').innerHTML = `<svg class="ic ic-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>${esc(wf[1])}</span><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>`;
 
-    const fh = document.createElement('div');
-    fh.className = 'sec';
-    fh.textContent = 'Isolated Git Fix Branches';
-    wrap.appendChild(fh);
+  const effIdx = Math.max(0, EFFORTS.findIndex(e => e.id === (s.effort || 'medium')));
+  const eff = EFFORTS[effIdx];
+  $('trig-effort').className = 'ctrl-pill' + (eff.id === 'persistent' ? ' persist' : '');
+  $('trig-effort').innerHTML = `<svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg><span>${esc(eff.label)}</span>`;
+  $('eff-name').textContent = eff.label;
+  $('eff-desc').textContent = eff.desc;
+  $('effort-range').value = String(effIdx);
+  $('eff-track').style.setProperty('--r', String(effIdx / (EFFORTS.length - 1)));
+  $('eff-labels').querySelectorAll('span').forEach((sp, i) => sp.className = i === effIdx ? 'active' : '');
+  $('send').className = 'send-btn' + (eff.id === 'persistent' ? ' persist' : '');
 
-    const items = appState.fixes || [];
-    if (!items.length) {
-      const empty = document.createElement('div');
-      empty.className = 'card';
-      empty.textContent = 'No isolated Git fix branches queued yet.';
-      wrap.appendChild(empty);
-    } else {
-      for (const fx of items) {
-        const card = document.createElement('div');
-        card.className = 'item';
-        card.innerHTML = `<div class="itemTop"><span class="sev-${esc(fx.severity)}">${esc(fx.severity)} · ${esc(fx.kind)}</span><span>${esc(fx.status)}</span></div>
-          <strong>${esc(fx.title)}</strong><code>${esc(fx.branch_name)}</code><p>${esc(fx.summary)}</p>`;
-        const btns = document.createElement('div');
-        btns.className = 'btns';
-        if (fx.status === 'queued') {
-          const m = document.createElement('button'); m.className = 'merge'; m.textContent = 'Merge'; m.onclick = () => actFix(fx.id, 'merge');
-          const d = document.createElement('button'); d.className = 'undo'; d.textContent = 'Undo / Drop'; d.onclick = () => actFix(fx.id, 'drop');
-          btns.append(m, d);
-        } else if (fx.status === 'merged') {
-          const r = document.createElement('button'); r.className = 'undo'; r.textContent = '1-Click Revert'; r.onclick = () => actFix(fx.id, 'revert');
-          btns.append(r);
-        }
-        if (btns.childNodes.length) card.appendChild(btns);
-        wrap.appendChild(card);
-      }
-    }
+  const perm = s.permission_mode === 'ask' ? 'Ask' : 'Turbo';
+  const ctxK = Math.round((s.max_context_tokens || 128000) / 1000) + 'K';
+  $('trig-ctx').innerHTML = `<span>${ctxK} · ${perm}</span><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>`;
+  $('perm-ask').setAttribute('aria-pressed', String(s.permission_mode === 'ask'));
+  $('perm-turbo').setAttribute('aria-pressed', String(s.permission_mode !== 'ask'));
 
-    // Per-turn checkpoints (T3 Code pattern)
-    const cps = appState.checkpoints || [];
-    const ch = document.createElement('div');
-    ch.className = 'sec';
-    ch.style.marginTop = '6px';
-    ch.textContent = 'Per-Turn Checkpoints (1-Click Rewind)';
-    wrap.appendChild(ch);
-    if (!cps.length) {
-      const empty = document.createElement('div');
-      empty.className = 'card';
-      empty.textContent = 'File edits automatically create rewindable checkpoints here.';
-      wrap.appendChild(empty);
-    } else {
-      for (const cp of cps.slice(0, 12)) {
-        const card = document.createElement('div');
-        card.className = 'item';
-        card.innerHTML = `<div class="itemTop"><span style="color:var(--violet)">checkpoint</span><span>${cp.files.length} file(s)</span></div>
-          <strong>${esc(cp.label)}</strong><code>${esc(cp.id)}</code>`;
-        const btns = document.createElement('div');
-        btns.className = 'btns';
-        const diffBtn = document.createElement('button'); diffBtn.className = 'draft'; diffBtn.textContent = 'View Diff'; diffBtn.onclick = () => openCheckpointDiff(cp.id);
-        const rwBtn = document.createElement('button'); rwBtn.className = 'undo'; rwBtn.textContent = 'Rewind'; rwBtn.onclick = () => rewindCp(cp.id);
-        btns.append(diffBtn, rwBtn);
-        card.appendChild(btns);
-        wrap.appendChild(card);
-      }
-    }
-  } else if (rightTab === 'findings') {
-    const allItems = appState.findings || [];
-    const STATUSES = [
-      ['pending_verification', 'Pending Verification', 'var(--amber)'],
-      ['verified', 'Verified', 'var(--cyan)'],
-      ['fixed', 'Fixed', 'var(--violet)'],
-      ['reported', 'Reported', 'var(--magenta)'],
-      ['deployed', 'Deployed', 'var(--green)'],
-      ['dismissed', 'Dismissed', 'var(--dim)']
-    ];
-    const counts = {};
-    for (const [k] of STATUSES) counts[k] = 0;
-    for (const f of allItems) counts[f.status] = (counts[f.status] || 0) + 1;
-
-    // CodeRabbit + SWIFT unified Bug & Vulnerability Status Summary Board
-    const board = document.createElement('div');
-    board.className = 'card';
-    board.style.gap = '8px';
-    const kindRow = document.createElement('div');
-    kindRow.style.display = 'flex'; kindRow.style.gap = '4px';
-    for (const [k, lbl] of [['all','All (' + allItems.length + ')'],['bug','Bugs (' + allItems.filter(x=>x.kind==='bug').length + ')'],['vulnerability','Vulns (' + allItems.filter(x=>x.kind==='vulnerability').length + ')']]) {
-      const b = document.createElement('button');
-      b.className = 'ghost-btn';
-      b.style.flex = '1'; b.style.height = '26px'; b.style.fontSize = '11px';
-      if (findingKindFilter === k) { b.style.borderColor = 'var(--cyan)'; b.style.color = '#fff'; }
-      b.textContent = lbl;
-      b.onclick = () => { findingKindFilter = k; renderRight(); };
-      kindRow.appendChild(b);
-    }
-    board.appendChild(kindRow);
-
-    const statusGrid = document.createElement('div');
-    statusGrid.style.display = 'flex'; statusGrid.style.flexWrap = 'wrap'; statusGrid.style.gap = '4px';
-    const allStBtn = document.createElement('button');
-    allStBtn.className = 'ghost-btn';
-    allStBtn.style.height = '23px'; allStBtn.style.fontSize = '10.5px';
-    if (findingStatusFilter === 'all') { allStBtn.style.borderColor = 'var(--cyan)'; allStBtn.style.color = '#fff'; }
-    allStBtn.textContent = 'All Status';
-    allStBtn.onclick = () => { findingStatusFilter = 'all'; renderRight(); };
-    statusGrid.appendChild(allStBtn);
-
-    for (const [k, lbl, col] of STATUSES) {
-      const sb = document.createElement('button');
-      sb.className = 'ghost-btn';
-      sb.style.height = '23px'; sb.style.fontSize = '10.5px';
-      if (findingStatusFilter === k) { sb.style.borderColor = col; sb.style.color = '#fff'; }
-      sb.innerHTML = `<span style="color:${col}">●</span> ${lbl}: ${counts[k] || 0}`;
-      sb.onclick = () => { findingStatusFilter = (findingStatusFilter === k ? 'all' : k); renderRight(); };
-      statusGrid.appendChild(sb);
-    }
-    board.appendChild(statusGrid);
-    wrap.appendChild(board);
-
-    const items = allItems.filter(f =>
-      (findingKindFilter === 'all' || f.kind === findingKindFilter) &&
-      (findingStatusFilter === 'all' || f.status === findingStatusFilter)
-    );
-    if (!items.length) {
-      const empty = document.createElement('div');
-      empty.className = 'card';
-      empty.textContent = allItems.length ? 'No findings match the current filter.' : 'No bugs or vulnerabilities recorded yet.';
-      wrap.appendChild(empty);
-      return;
-    }
-    for (const f of items) {
-      const card = document.createElement('div');
-      card.className = 'item';
-      const kindBadge = f.kind === 'bug'
-        ? '<span class="badge b-hybrid">BUG</span>'
-        : '<span class="badge b-large">VULN</span>';
-      card.innerHTML = `<div class="itemTop"><span class="sev-${esc(f.severity)}">${esc(f.severity)} ${kindBadge}</span><span>${esc(f.evidence_hash)}</span></div>
-        <strong>${esc(f.title)}</strong><code>${esc(f.location)}</code><p>${esc(f.summary)}</p>`;
-
-      const statusSel = document.createElement('select');
-      statusSel.style.fontSize = '11.5px'; statusSel.style.padding = '5px 8px';
-      for (const [k, lbl] of STATUSES) {
-        const opt = document.createElement('option');
-        opt.value = k; opt.textContent = 'Status: ' + lbl;
-        if (f.status === k) opt.selected = true;
-        statusSel.appendChild(opt);
-      }
-      statusSel.onchange = () => updateFindingStatus(f.id, statusSel.value);
-      card.appendChild(statusSel);
-
-      const btns = document.createElement('div');
-      btns.className = 'btns';
-      const b = document.createElement('button');
-      b.className = 'draft';
-      b.textContent = 'Draft Report & Fix';
-      b.onclick = () => openFindingReport(f.id, f.title);
-      btns.append(b);
-      card.appendChild(btns);
-      wrap.appendChild(card);
-    }
-  } else if (rightTab === 'memory') {
-    const searchRow = document.createElement('div');
-    searchRow.className = 'mini-form';
-    searchRow.innerHTML = `<input type="text" id="memQuery" placeholder="FTS5 ranked memory search..." oninput="searchMemory(this.value)">`;
-    wrap.appendChild(searchRow);
-    const items = appState.memory || [];
-    if (!items.length) {
-      const empty = document.createElement('div');
-      empty.className = 'card';
-      empty.textContent = 'No observations yet. Verified findings, fixes, skills, and sessions are indexed automatically in SQLite FTS5.';
-      wrap.appendChild(empty);
-      return;
-    }
-    for (const m of items) {
-      const card = document.createElement('div');
-      card.className = 'item';
-      card.innerHTML = `<div class="itemTop"><span style="color:var(--cyan)">${esc(m.category)}</span><span>hits: ${m.relevance_hits}</span></div>
-        <strong>${esc(m.title)}</strong><p>${esc(m.detail)}</p>`;
-      const btns = document.createElement('div');
-      btns.className = 'btns';
-      const del = document.createElement('button');
-      del.className = 'undo';
-      del.textContent = 'Forget';
-      del.onclick = async () => { await fetch('/api/memory/' + encodeURIComponent(m.id), { method: 'DELETE' }); refresh(); };
-      btns.append(del);
-      card.appendChild(btns);
-      wrap.appendChild(card);
-    }
-  } else if (rightTab === 'ext') {
-    const activeSkills = new Set((appState.settings.active_skills || []).map(s => s.toLowerCase()));
-    const skHead = document.createElement('div');
-    skHead.className = 'sec';
-    skHead.textContent = 'Active Skills (.syncode/skills/*.md)';
-    wrap.appendChild(skHead);
-
-    for (const sk of (appState.skills || [])) {
-      const card = document.createElement('div');
-      card.className = 'item';
-      const on = activeSkills.has(sk.name.toLowerCase());
-      card.innerHTML = `<div class="itemTop"><span style="color:${on ? 'var(--green)' : 'var(--dim)'}">${on ? 'ENABLED' : 'OFF'}</span><span>${sk.builtin ? 'built-in' : 'custom'}</span></div>
-        <strong>${esc(sk.name)}</strong><p>${esc(sk.description)}</p>`;
-      const btns = document.createElement('div');
-      btns.className = 'btns';
-      const tog = document.createElement('button');
-      tog.textContent = on ? 'Disable' : 'Enable';
-      tog.onclick = () => toggleSkill(sk.name);
-      btns.append(tog);
-      card.appendChild(btns);
-      wrap.appendChild(card);
-    }
-
-    const addSk = document.createElement('div');
-    addSk.className = 'mini-form';
-    addSk.innerHTML = `<strong style="font-size:12px">Add Custom Skill</strong>
-      <input type="text" id="newSkillName" placeholder="skill-name (e.g. nextjs-csrf)">
-      <textarea id="newSkillBody" rows="3" placeholder="Markdown checklist injected into prefix..."></textarea>
-      <button onclick="createSkill()">Save Skill</button>`;
-    wrap.appendChild(addSk);
-
-    const mcpHead = document.createElement('div');
-    mcpHead.className = 'sec';
-    mcpHead.style.marginTop = '8px';
-    mcpHead.textContent = 'MCP Stdio Plugins (Deferred Loading)';
-    wrap.appendChild(mcpHead);
-
-    for (const p of (appState.plugins || [])) {
-      const card = document.createElement('div');
-      card.className = 'item';
-      card.innerHTML = `<div class="itemTop"><span style="color:var(--violet)">MCP</span><span>${p.enabled ? 'enabled' : 'off'}</span></div>
-        <strong>${esc(p.name)}</strong><code>${esc(p.command)} ${esc((p.args || []).join(' '))}</code>`;
-      const btns = document.createElement('div');
-      btns.className = 'btns';
-      const rm = document.createElement('button');
-      rm.className = 'undo';
-      rm.textContent = 'Remove';
-      rm.onclick = async () => { await fetch('/api/plugins/' + encodeURIComponent(p.name), { method: 'DELETE' }); refresh(); };
-      btns.append(rm);
-      card.appendChild(btns);
-      wrap.appendChild(card);
-    }
-
-    const addMcp = document.createElement('div');
-    addMcp.className = 'mini-form';
-    addMcp.innerHTML = `<strong style="font-size:12px">Add MCP Stdio Server</strong>
-      <input type="text" id="mcpName" placeholder="Plugin name (e.g. ghidra-mcp)">
-      <input type="text" id="mcpCmd" placeholder="Command (e.g. npx or python)">
-      <input type="text" id="mcpArgs" placeholder="Space-separated args (e.g. -y @org/mcp-server)">
-      <button onclick="addPlugin()">Register MCP Plugin</button>`;
-    wrap.appendChild(addMcp);
+  // Populate pop-model
+  $('pop-prov-label').textContent = 'Provider: ' + prov;
+  const lm = $('list-models');
+  lm.innerHTML = '';
+  for (const [slug, name, sub] of CLOUD_MODELS) {
+    const b = document.createElement('button');
+    b.className = 'pop-row' + (model === slug ? ' active' : '');
+    b.innerHTML = `<div><div>${esc(name)}</div><span class="sub">${esc(sub)}</span></div>${model === slug ? '<span class="chk">&#10003;</span>' : ''}`;
+    b.onclick = () => { closePops(); saveSettings({ model: slug }); };
+    lm.appendChild(b);
   }
-}
-
-async function openCheckpointDiff(id) {
-  const res = await fetch('/api/checkpoints/' + encodeURIComponent(id) + '/diff');
-  const data = await res.json();
-  currentReportMd = data.diff || data.error || '';
-  document.getElementById('reportModalTitle').textContent = 'Checkpoint Diff: ' + id;
-  document.getElementById('reportBody').textContent = currentReportMd;
-  document.getElementById('reportModal').classList.add('open');
-}
-
-async function rewindCp(id) {
-  await fetch('/api/checkpoints/' + encodeURIComponent(id) + '/rewind', { method: 'POST' });
-  showEphemeralToast('Workspace rewound', 'Restored files from checkpoint ' + id, 'done');
-  refresh();
-}
-
-async function actFix(id, action) {
-  await fetch('/api/fixes/' + encodeURIComponent(id) + '/' + action, { method: 'POST' });
-  await refresh();
-}
-
-async function updateFindingStatus(id, status) {
-  await fetch('/api/findings/' + encodeURIComponent(id) + '/status', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ status })
-  });
-  await refresh();
-}
-
-async function openFindingReport(id, title) {
-  const res = await fetch('/api/findings/' + encodeURIComponent(id) + '/report');
-  const data = await res.json();
-  currentReportMd = data.markdown || data.error || '';
-  document.getElementById('reportModalTitle').textContent = 'Report Draft: ' + title;
-  document.getElementById('reportBody').textContent = currentReportMd;
-  document.getElementById('reportModal').classList.add('open');
-}
-
-function closeReport() { document.getElementById('reportModal').classList.remove('open'); }
-async function copyReport() { try { await navigator.clipboard.writeText(currentReportMd); } catch {} }
-
-function openSideQuestion() {
-  document.getElementById('sideQAnswer').style.display = 'none';
-  document.getElementById('sideQModal').classList.add('open');
-  document.getElementById('sideQInput').focus();
-}
-
-async function submitSideQ() {
-  const inp = document.getElementById('sideQInput');
-  const q = inp.value.trim();
-  if (!q) return;
-  const btn = document.getElementById('sideQBtn');
-  const box = document.getElementById('sideQAnswer');
-  btn.disabled = true;
-  box.style.display = 'block';
-  box.textContent = 'Thinking (without mutating main session cache)…';
-  try {
-    const res = await fetch('/api/side-question', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question: q })
-    });
-    const data = await res.json();
-    box.textContent = data.answer || ('Error: ' + (data.error || res.status));
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-async function searchMemory(q) {
-  const res = await fetch('/api/memory?q=' + encodeURIComponent(q || ''));
-  const data = await res.json();
-  appState.memory = data.observations || [];
-  renderRight();
-}
-
-async function toggleSkill(name) {
-  const s = Object.assign({}, appState.settings);
-  const cur = new Set((s.active_skills || []).map(x => x.toLowerCase()));
-  if (cur.has(name.toLowerCase())) {
-    s.active_skills = (s.active_skills || []).filter(x => x.toLowerCase() !== name.toLowerCase());
-  } else {
-    s.active_skills = (s.active_skills || []).concat([name]);
-  }
-  await saveSettingsPayload(s);
-}
-
-async function createSkill() {
-  const name = document.getElementById('newSkillName').value.trim();
-  const body = document.getElementById('newSkillBody').value.trim();
-  if (!name || !body) return;
-  await fetch('/api/skills', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name, body })
-  });
-  await refresh();
-}
-
-async function addPlugin() {
-  const name = document.getElementById('mcpName').value.trim();
-  const command = document.getElementById('mcpCmd').value.trim();
-  const argsRaw = document.getElementById('mcpArgs').value.trim();
-  if (!name || !command) return;
-  const args = argsRaw ? argsRaw.split(/\s+/) : [];
-  await fetch('/api/plugins', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name, command, args, enabled: true })
-  });
-  await refresh();
-}
-
-function setPerm(p) {
-  const s = Object.assign({}, appState.settings, { permission_mode: p });
-  saveSettingsPayload(s);
-}
-
-function quickSavePrefs() {
-  const eff = document.getElementById('effortSelect').value;
-  const s = Object.assign({}, appState.settings, { effort: eff });
-  saveSettingsPayload(s);
-}
-
-function switchModalTab(tab) {
-  document.getElementById('mtab-general').dataset.active = String(tab === 'general');
-  document.getElementById('mtab-local').dataset.active = String(tab === 'local');
-  document.getElementById('panel-general').style.display = tab === 'general' ? 'grid' : 'none';
-  document.getElementById('panel-local').style.display = tab === 'local' ? 'grid' : 'none';
-  if (tab === 'local') {
-    scanHardware();
-    renderInstalledLocal();
-  }
-}
-
-function populateModelSelect(currentModel) {
-  const sel = document.getElementById('setModelSelect');
-  sel.innerHTML = '';
-  const gCloud = document.createElement('optgroup');
-  gCloud.label = 'Cloud Models (Syntax.rip Cached Router)';
-  for (const m of CLOUD_MODELS) {
-    const opt = document.createElement('option');
-    opt.value = m; opt.textContent = m;
-    gCloud.appendChild(opt);
-  }
-  sel.appendChild(gCloud);
-
-  const locals = appState.local_models || [];
+  const locals = state.local_models || [];
   if (locals.length) {
-    const gLoc = document.createElement('optgroup');
-    gLoc.label = 'Installed Local Models (Loopback GPU/CPU)';
-    for (const lm of locals) {
-      const opt = document.createElement('option');
-      opt.value = lm.id;
-      opt.textContent = lm.display_name + ' [' + lm.id + ' · ' + fmtBytes(lm.size_bytes) + ']';
-      gLoc.appendChild(opt);
-    }
-    sel.appendChild(gLoc);
-  }
-  sel.value = currentModel || CLOUD_MODELS[0];
-}
-
-function populateProviderSelect(s) {
-  const sel = document.getElementById('setProvider');
-  if (!sel) return;
-  sel.innerHTML = '';
-  const builtins = [
-    ['syntax', 'Syntax.rip (Default Cached Router)'],
-    ['openrouter', 'OpenRouter API (openrouter.ai/api/v1)']
-  ];
-  for (const [val, lbl] of builtins) {
-    const opt = document.createElement('option');
-    opt.value = val; opt.textContent = lbl;
-    sel.appendChild(opt);
-  }
-  const customs = s.custom_providers || [];
-  for (const cp of customs) {
-    const opt = document.createElement('option');
-    opt.value = 'custom:' + cp.id;
-    opt.textContent = 'Custom: ' + cp.name + ' (' + cp.base_url + ')';
-    sel.appendChild(opt);
-  }
-  sel.value = s.active_provider || 'syntax';
-  renderCustomProvidersList(customs);
-  onProviderChange();
-}
-
-function onProviderChange() {
-  const val = document.getElementById('setProvider').value;
-  document.getElementById('openrouterKeyWrap').style.display = val === 'openrouter' ? 'grid' : 'none';
-  if (val.startsWith('custom:')) {
-    const id = val.slice('custom:'.length);
-    const found = (appState.settings.custom_providers || []).find(p => p.id === id);
-    if (found && found.default_model) {
-      document.getElementById('setModel').value = found.default_model;
+    const sec = document.createElement('div');
+    sec.className = 'pop-sec';
+    sec.textContent = 'Installed Local Models';
+    lm.appendChild(sec);
+    for (const loc of locals) {
+      const b = document.createElement('button');
+      b.className = 'pop-row' + (model === loc.id ? ' active' : '');
+      b.innerHTML = `<div><div>${esc(loc.display_name)}</div><span class="sub">${esc(loc.id)} · ${fmtBytes(loc.size_bytes)}</span></div>${model === loc.id ? '<span class="chk">&#10003;</span>' : ''}`;
+      b.onclick = () => { closePops(); saveSettings({ model: loc.id }); };
+      lm.appendChild(b);
     }
   }
+  const addLocal = document.createElement('button');
+  addLocal.className = 'pop-row';
+  addLocal.innerHTML = `<div style="color:#60a5fa">+ Download Local Model from Hugging Face…</div>`;
+  addLocal.onclick = () => { closePops(); openSheet('local'); };
+  lm.appendChild(addLocal);
+
+  // Populate pop-workflow
+  const lw = $('list-workflows');
+  lw.innerHTML = '';
+  for (const [id, label, desc] of WORKFLOWS) {
+    const b = document.createElement('button');
+    b.className = 'pop-row' + (mode === id ? ' active' : '');
+    b.innerHTML = `<div><div>${esc(label)}</div><span class="sub">${esc(desc)}</span></div>${mode === id ? '<span class="chk">&#10003;</span>' : ''}`;
+    b.onclick = () => { mode = id; closePops(); renderComposerPills(); };
+    lw.appendChild(b);
+  }
+
+  // Populate pop-ctx
+  const lc = $('list-ctx');
+  lc.innerHTML = '';
+  const curCtx = s.max_context_tokens || 128000;
+  for (const [val, lbl] of CTX_TIERS) {
+    const b = document.createElement('button');
+    b.className = 'pop-row' + (curCtx === val ? ' active' : '');
+    b.innerHTML = `<span>${lbl} tokens</span>${curCtx === val ? '<span class="chk">&#10003;</span>' : ''}`;
+    b.onclick = () => { closePops(); saveSettings({ max_context_tokens: val }); };
+    lc.appendChild(b);
+  }
 }
 
-function renderCustomProvidersList(list) {
-  const box = document.getElementById('customProvidersList');
-  if (!box) return;
-  if (!list.length) {
-    box.innerHTML = '<div style="font:11.5px var(--mono);color:var(--dim)">No custom OpenAI-compatible providers added yet.</div>';
+function setEffortIdx(idx) {
+  const eff = EFFORTS[idx] || EFFORTS[1];
+  saveSettings({ effort: eff.id });
+}
+function setPermission(p) {
+  saveSettings({ permission_mode: p });
+}
+
+function renderStage() {
+  const col = $('chat-col');
+  const turns = state.chat_turns || [];
+  col.innerHTML = '';
+  if (!turns.length) {
+    col.innerHTML = `
+      <div class="welcome">
+        <img class="welcome-logo" src="/assets/logo.png" alt="">
+        <h1>What should SynCode work on?</h1>
+        <p>Byte-identical prefix caching, JS parallel tool batching, multi-file patches, isolated Git fix branches, and local Hugging Face GGUF models.</p>
+        <div class="quick-grid">
+          <button class="quick-card" onclick="useQuick('Run route_audit and secret_scan across this workspace, verify any auth or secret issues, and record findings.')">Audit routes &amp; secrets</button>
+          <button class="quick-card" onclick="useQuick('Hunt for subtle logic bugs or race conditions, prove with a test, and queue an isolated Git fix branch.')">Hunt logic bugs</button>
+          <button class="quick-card" onclick="useQuick('Run osv_audit on workspace lockfiles and inspect any vulnerable dependencies with cve_cwe_lookup.')">Check lockfile CVEs</button>
+          <button class="quick-card" onclick="openSheet('local')">Download Local HF Model</button>
+        </div>
+      </div>`;
     return;
   }
-  box.innerHTML = '';
-  for (const cp of list) {
-    const row = document.createElement('div');
-    row.className = 'quant-row';
-    row.innerHTML = `<div><strong>${esc(cp.name)}</strong><div style="font:11px var(--mono);color:var(--dim)">${esc(cp.base_url)}${cp.default_model ? ' · ' + esc(cp.default_model) : ''}</div></div>`;
-    const rm = document.createElement('button');
-    rm.className = 'btn-danger';
-    rm.style.padding = '4px 9px'; rm.style.fontSize = '11px';
-    rm.textContent = 'Remove';
-    rm.onclick = async () => {
-      const next = (appState.settings.custom_providers || []).filter(p => p.id !== cp.id);
-      const active = appState.settings.active_provider === ('custom:' + cp.id) ? 'syntax' : appState.settings.active_provider;
-      const updated = Object.assign({}, appState.settings, { custom_providers: next, active_provider: active });
-      await saveSettingsPayload(updated);
-      populateProviderSelect(updated);
-    };
-    row.appendChild(rm);
-    box.appendChild(row);
+  for (const t of turns) {
+    if (t.role === 'user') {
+      const d = document.createElement('div');
+      d.className = 'turn-user';
+      d.textContent = t.content;
+      col.appendChild(d);
+    } else {
+      const wrap = document.createElement('div');
+      wrap.className = 'turn-ai';
+      wrap.innerHTML = `<div class="prose">${fmtMd(t.content)}</div>` + (t.meta ? `<div class="turn-foot">${esc(t.meta)}</div>` : '');
+      col.appendChild(wrap);
+    }
+  }
+  $('stage').scrollTop = $('stage').scrollHeight;
+}
+
+function useQuick(txt){ $('msg').value = txt; $('msg').focus(); }
+
+function renderApproval(pending) {
+  const card = $('approval-card');
+  if (!pending) { card.classList.remove('show'); return; }
+  $('approval-title').textContent = 'Review Required: ' + pending.tool_name;
+  $('approval-id').textContent = pending.call_id;
+  $('approval-args').textContent = JSON.stringify(pending.arguments, null, 2);
+  card.classList.add('show');
+}
+
+// Collapsible Inspector Dock
+function toggleDock(){
+  const on = document.body.classList.toggle('docking');
+  $('dock-toggle').setAttribute('aria-expanded', String(on));
+  if (on) renderDock();
+}
+function closeDock(){ document.body.classList.remove('docking'); $('dock-toggle').setAttribute('aria-expanded','false'); }
+function setDockTab(t){
+  dockTab = t;
+  ['findings','fixes','plan'].forEach(k => $('dtab-'+k).className = k === t ? 'active' : '');
+  renderDock();
+}
+function renderDock(){
+  if (!document.body.classList.contains('docking')) return;
+  const body = $('dock-body');
+  body.innerHTML = '';
+  if (dockTab === 'findings') { renderFindingsContent(body); }
+  else if (dockTab === 'fixes') { renderFixesContent(body); }
+  else {
+    const plan = state.plan || [];
+    if (!plan.length) { body.innerHTML = '<div class="card"><div class="hint">No OPPLAN milestones logged yet.</div></div>'; return; }
+    for (const p of plan) {
+      const c = document.createElement('div'); c.className = 'card';
+      c.innerHTML = `<h3><span>${esc(p.title)}</span><span class="tag blue">${esc(p.status)}</span></h3><div class="hint">${esc(p.phase)}${p.evidence ? ' · ' + esc(p.evidence) : ''}</div>`;
+      body.appendChild(c);
+    }
   }
 }
 
-async function addCustomProvider() {
-  const name = document.getElementById('cpName').value.trim();
-  const base_url = document.getElementById('cpUrl').value.trim();
-  const api_key = document.getElementById('cpKey').value.trim();
-  const default_model = document.getElementById('cpModel').value.trim();
+// Trace App Sheet Modal (Settings + Tools + Local HF Models + Findings Board)
+function openSheet(tab) {
+  sheetTab = tab || 'general';
+  const dlg = $('app-sheet');
+  if (!dlg.open) dlg.showModal();
+  renderSheet();
+  if (sheetTab === 'local' && !hwCache) scanHardware();
+}
+function closeSheet() {
+  const dlg = $('app-sheet');
+  if (dlg.open) dlg.close();
+  renderToasts();
+}
+function renderSheet() {
+  const nav = $('app-sheet-tabs');
+  nav.innerHTML = '';
+  for (const [id, label] of SHEET_TABS) {
+    const b = document.createElement('button');
+    b.className = 'tab' + (sheetTab === id ? ' active' : '');
+    b.textContent = label;
+    b.onclick = () => { sheetTab = id; renderSheet(); if (id === 'local' && !hwCache) scanHardware(); };
+    nav.appendChild(b);
+  }
+  const body = $('app-sheet-body');
+  body.innerHTML = '';
+
+  if (sheetTab === 'general') renderSheetGeneral(body);
+  else if (sheetTab === 'providers') renderSheetProviders(body);
+  else if (sheetTab === 'local') renderSheetLocal(body);
+  else if (sheetTab === 'findings') renderFindingsContent(body);
+  else if (sheetTab === 'fixes') renderFixesContent(body);
+  else if (sheetTab === 'memory') renderSheetMemory(body);
+  else if (sheetTab === 'skills') renderSheetSkills(body);
+}
+
+function renderSheetGeneral(body) {
+  const s = state.settings || {};
+  body.innerHTML = `
+    <div class="page-head"><h2>General Settings</h2><button class="btn primary sm" onclick="saveGeneralForm()">Save Changes</button></div>
+    <div class="card">
+      <div class="setting-row">
+        <div><b>Tool Execution Policy</b><span>Ask pauses before mutating files, running commands, or external network calls</span></div>
+        <div class="choice-set">
+          <button id="sg-ask" aria-pressed="${s.permission_mode === 'ask'}" onclick="saveSettings({permission_mode:'ask'})">Ask / Review</button>
+          <button id="sg-turbo" aria-pressed="${s.permission_mode !== 'ask'}" onclick="saveSettings({permission_mode:'turbo'})">Turbo Auto</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><b>Passive Workspace Memory (FTS5)</b><span>Automatically index findings, fixes, and sessions without LLM bookkeeping loops</span></div>
+        <input type="checkbox" id="sg-mem" ${s.memory_enabled !== false ? 'checked' : ''} onchange="saveSettings({memory_enabled:this.checked})">
+      </div>
+      <div class="setting-row">
+        <div><b>JavaScript Parallel Tool Calls</b><span>Batch read-only inspections concurrently with Promise.all([...])</span></div>
+        <input type="checkbox" id="sg-js" ${s.parallel_js_tools !== false ? 'checked' : ''} onchange="saveSettings({parallel_js_tools:this.checked})">
+      </div>
+      <div class="setting-row">
+        <div><b>Isolated Subagents</b><span>Allow spawning clean-context subagents and independent finding retesters</span></div>
+        <input type="checkbox" id="sg-sub" ${s.subagents_enabled !== false ? 'checked' : ''} onchange="saveSettings({subagents_enabled:this.checked})">
+      </div>
+    </div>
+    <div class="card">
+      <h3>Custom Startup Prompt</h3>
+      <p class="hint" style="margin:0 0 10px">Sealed once into the byte-identical prompt prefix alongside AGENTS.md / SYNTAX.md.</p>
+      <textarea class="inp" id="sg-startup" rows="5" placeholder="E.g. Always cite exact file:line references and verify every patch with tests...">${esc(s.custom_startup_prompt || '')}</textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:10px">
+        <button class="btn primary sm" onclick="saveGeneralForm()">Save Startup Prompt</button>
+      </div>
+    </div>`;
+}
+function saveGeneralForm(){
+  saveSettings({ custom_startup_prompt: $('sg-startup').value });
+  showToast('Saved', 'Workspace startup prompt updated and sealed.', 'done');
+}
+
+function renderSheetProviders(body) {
+  const s = state.settings || {};
+  const prov = s.active_provider || 'syntax';
+  const customs = s.custom_providers || [];
+  const opts = [
+    `<option value="syntax" ${prov==='syntax'?'selected':''}>Syntax.rip (Default Cached Router)</option>`,
+    `<option value="openrouter" ${prov==='openrouter'?'selected':''}>OpenRouter API (openrouter.ai/api/v1)</option>`,
+    ...customs.map(c => `<option value="custom:${esc(c.id)}" ${prov===('custom:'+c.id)?'selected':''}>Custom: ${esc(c.name)} (${esc(c.base_url)})</option>`)
+  ].join('');
+
+  body.innerHTML = `
+    <div class="page-head"><h2>Providers &amp; API Routing</h2><button class="btn primary sm" onclick="saveProviderForm()">Save Provider</button></div>
+    <div class="card">
+      <h3>Active Provider &amp; Model</h3>
+      <div class="grid2" style="margin-top:10px">
+        <div><div class="hint" style="margin-bottom:5px">Provider</div><select class="inp" id="sp-prov">${opts}</select></div>
+        <div><div class="hint" style="margin-bottom:5px">Model Slug (or local/&lt;id&gt;)</div><input class="inp" id="sp-model" value="${esc(s.model || CLOUD_MODELS[0][0])}"></div>
+      </div>
+      <div style="margin-top:10px">
+        <div class="hint" style="margin-bottom:5px">OpenRouter API Key (optional — falls back to OPENROUTER_API_KEY env)</div>
+        <input class="inp" type="password" id="sp-orkey" value="${esc(s.openrouter_api_key || '')}" placeholder="sk-or-v1-...">
+      </div>
+    </div>
+    <div class="card">
+      <h3>Custom OpenAI-Compatible Providers</h3>
+      <div id="sp-custom-list"></div>
+      <div class="grid2" style="margin-top:12px">
+        <input class="inp" id="cp-name" placeholder="Name (e.g. Together, Groq, LM Studio)">
+        <input class="inp" id="cp-model" placeholder="Default model slug">
+      </div>
+      <div class="grid2" style="margin-top:8px">
+        <input class="inp" id="cp-url" placeholder="Base URL (e.g. https://api.together.xyz/v1)">
+        <input class="inp" type="password" id="cp-key" placeholder="API Key (optional for local)">
+      </div>
+      <div class="row" style="justify-content:flex-end;margin-top:10px">
+        <button class="btn sm" onclick="addCustomProvider()">Add Custom Provider</button>
+      </div>
+    </div>`;
+
+  const list = $('sp-custom-list');
+  if (!customs.length) {
+    list.innerHTML = '<div class="hint">No custom OpenAI-compatible providers saved yet.</div>';
+  } else {
+    for (const c of customs) {
+      const r = document.createElement('div'); r.className = 'quant-row';
+      r.innerHTML = `<div><strong>${esc(c.name)}</strong><div class="hint">${esc(c.base_url)}${c.default_model ? ' · ' + esc(c.default_model) : ''}</div></div>`;
+      const rm = document.createElement('button'); rm.className = 'btn danger sm'; rm.textContent = 'Remove';
+      rm.onclick = () => {
+        const next = customs.filter(x => x.id !== c.id);
+        const nextProv = prov === ('custom:' + c.id) ? 'syntax' : prov;
+        saveSettings({ custom_providers: next, active_provider: nextProv });
+      };
+      r.appendChild(rm);
+      list.appendChild(r);
+    }
+  }
+}
+function saveProviderForm(){
+  saveSettings({
+    active_provider: $('sp-prov').value,
+    model: $('sp-model').value.trim() || CLOUD_MODELS[0][0],
+    openrouter_api_key: $('sp-orkey').value.trim(),
+  });
+  showToast('Provider Updated', 'Active provider and model saved.', 'done');
+}
+function addCustomProvider(){
+  const name = $('cp-name').value.trim(), base_url = $('cp-url').value.trim();
+  const api_key = $('cp-key').value.trim(), default_model = $('cp-model').value.trim();
   if (!name || !base_url) return;
-  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('custom-' + Date.now());
-  const next = (appState.settings.custom_providers || []).filter(p => p.id !== id).concat([{ id, name, base_url, api_key, default_model }]);
-  const updated = Object.assign({}, appState.settings, {
-    custom_providers: next,
-    active_provider: 'custom:' + id,
-    model: default_model || appState.settings.model
-  });
-  document.getElementById('cpName').value = '';
-  document.getElementById('cpUrl').value = '';
-  document.getElementById('cpKey').value = '';
-  document.getElementById('cpModel').value = '';
-  await saveSettingsPayload(updated);
-  populateProviderSelect(updated);
-  if (default_model) document.getElementById('setModel').value = default_model;
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || ('custom-' + Date.now());
+  const next = (state.settings.custom_providers || []).filter(p => p.id !== id).concat([{ id, name, base_url, api_key, default_model }]);
+  saveSettings({ custom_providers: next, active_provider: 'custom:' + id, model: default_model || state.settings.model });
 }
 
-function openSettings(tab) {
-  const s = appState.settings || {};
-  populateProviderSelect(s);
-  populateModelSelect(s.model);
-  document.getElementById('setOpenRouterKey').value = s.openrouter_api_key || '';
-  document.getElementById('setModel').value = s.model || CLOUD_MODELS[0];
-  document.getElementById('setMaxCtx').value = String(s.max_context_tokens || 128000);
-  document.getElementById('setStartup').value = s.custom_startup_prompt || '';
-  document.getElementById('setMem').checked = s.memory_enabled !== false;
-  document.getElementById('setJs').checked = s.parallel_js_tools !== false;
-  document.getElementById('setSubagents').checked = s.subagents_enabled !== false;
-  document.getElementById('settingsModal').classList.add('open');
-  switchModalTab(tab || 'general');
+function renderSheetLocal(body) {
+  body.innerHTML = `
+    <div class="page-head">
+      <h2>Local Models (Hugging Face Auto-Setup)</h2>
+      <button class="btn sm" onclick="scanHardware()">Rescan Hardware</button>
+    </div>
+    <div class="grid2" id="hw-grid"></div>
+    <div id="sheet-jobs-wrap"></div>
+    <div class="card">
+      <h3>Installed Local Models</h3>
+      <div id="installed-list"></div>
+    </div>
+    <div class="card">
+      <h3>Search Hugging Face (GGUF)</h3>
+      <div class="row" style="margin-bottom:12px">
+        <input class="inp" id="hf-q" style="flex:1" placeholder="e.g. spark 2.6 4b heretic, qwen3 coder, deepseek, llama..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchHf();}">
+        <button class="btn primary sm" id="hf-go" onclick="searchHf()">Search HF</button>
+      </div>
+      <div id="hf-results"><div class="hint">Search any model name or owner/repo to inspect GPU/RAM compatibility and auto-install. You can close Settings while downloads run — live progress toasts stay visible.</div></div>
+    </div>`;
+  paintHardware();
+  paintInstalledLocal();
+  paintSheetJobs();
+  if (hfResults.length) paintHfResults();
 }
-
-function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
-
-async function saveSettingsModal() {
-  const s = Object.assign({}, appState.settings, {
-    active_provider: document.getElementById('setProvider').value || 'syntax',
-    openrouter_api_key: document.getElementById('setOpenRouterKey').value.trim(),
-    model: document.getElementById('setModel').value.trim() || CLOUD_MODELS[0],
-    max_context_tokens: Number(document.getElementById('setMaxCtx').value) || 128000,
-    custom_startup_prompt: document.getElementById('setStartup').value,
-    memory_enabled: document.getElementById('setMem').checked,
-    parallel_js_tools: document.getElementById('setJs').checked,
-    subagents_enabled: document.getElementById('setSubagents').checked
-  });
-  await saveSettingsPayload(s);
-  closeSettings();
-}
-
-async function saveSettingsPayload(s) {
-  await fetch('/api/settings', {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(s)
-  });
-  await refresh();
-}
-
-async function switchToModel(modelId) {
-  const s = Object.assign({}, appState.settings, { model: modelId });
-  await saveSettingsPayload(s);
-  showEphemeralToast('Active Model Switched', 'Now using ' + modelId, 'done');
-}
-
-// ---------- Local AI Models (Hardware Scan + HF Search + Background Progress Toasts) ----------
 
 async function scanHardware() {
-  const grid = document.getElementById('hwGrid');
-  grid.innerHTML = '<div class="hw-box"><span>Scanning…</span><strong>Probing GPU, CPU &amp; RAM</strong></div>';
-  try {
-    const res = await fetch('/api/local-models/hardware');
-    const hw = await res.json();
-    const gpuStr = (hw.gpus && hw.gpus.length)
-      ? hw.gpus.map(g => g.name + (g.vram_total_bytes ? ' (' + fmtBytes(g.vram_total_bytes) + ')' : '')).join(', ')
-      : 'No discrete GPU detected';
-    const rtStr = (hw.detected_runtimes && hw.detected_runtimes.length)
-      ? hw.detected_runtimes.join(', ')
-      : 'Auto-installs llama-server on first download';
-    grid.innerHTML = `
-      <div class="hw-box"><span>GPU &amp; Backend</span><strong>${esc(gpuStr)}</strong><span style="color:var(--cyan)">${esc(hw.recommended_backend.toUpperCase())}</span></div>
-      <div class="hw-box"><span>System RAM</span><strong>${fmtBytes(hw.ram_total_bytes)}</strong><span>${fmtBytes(hw.ram_available_bytes)} free</span></div>
-      <div class="hw-box"><span>CPU</span><strong>${esc(hw.cpu_name)}</strong><span>${hw.cpu_threads} threads</span></div>
-      <div class="hw-box"><span>Local Runtime &amp; Disk</span><strong>${esc(rtStr)}</strong><span>${hw.disk_free_bytes ? fmtBytes(hw.disk_free_bytes) + ' free' : 'ready'}</span></div>
-    `;
-  } catch (err) {
-    grid.innerHTML = '<div class="hw-box"><span>Error</span><strong>' + esc(err) + '</strong></div>';
-  }
+  const res = await fetch('/api/local-models/hardware');
+  hwCache = await res.json();
+  paintHardware();
 }
-
-function renderInstalledLocal() {
-  const wrap = document.getElementById('installedLocalList');
-  if (!wrap) return;
-  const list = appState.local_models || [];
-  if (!list.length) {
-    wrap.innerHTML = '<div class="card">No local models downloaded yet. Search Hugging Face below to install one automatically.</div>';
-    return;
-  }
-  wrap.innerHTML = '';
+function paintHardware() {
+  const g = $('hw-grid');
+  if (!g) return;
+  if (!hwCache) { g.innerHTML = '<div class="card"><div class="hint">Scanning CPU, RAM, GPU, and runtimes…</div></div>'; return; }
+  const gpuTxt = (hwCache.gpus && hwCache.gpus.length)
+    ? hwCache.gpus.map(x => x.name + (x.vram_total_bytes ? ' (' + fmtBytes(x.vram_total_bytes) + ')' : '')).join(', ')
+    : 'No discrete GPU detected';
+  const rtTxt = (hwCache.detected_runtimes && hwCache.detected_runtimes.length)
+    ? hwCache.detected_runtimes.join(', ')
+    : 'Auto-installs llama-server on first download';
+  g.innerHTML = `
+    <div class="card"><div class="hint">GPU &amp; Backend</div><strong style="display:block;margin-top:3px">${esc(gpuTxt)}</strong><span class="tag blue" style="margin-top:6px">${esc(hwCache.recommended_backend.toUpperCase())}</span></div>
+    <div class="card"><div class="hint">CPU &amp; Memory</div><strong style="display:block;margin-top:3px">${esc(hwCache.cpu_name)}</strong><div class="hint" style="margin-top:4px">${hwCache.cpu_threads} threads · ${fmtBytes(hwCache.ram_total_bytes)} RAM (${fmtBytes(hwCache.ram_available_bytes)} free)</div></div>
+    <div class="card"><div class="hint">Inference Runtime</div><strong style="display:block;margin-top:3px">${esc(rtTxt)}</strong></div>
+    <div class="card"><div class="hint">Free Disk</div><strong style="display:block;margin-top:3px">${hwCache.disk_free_bytes ? fmtBytes(hwCache.disk_free_bytes) : 'Ready'}</strong></div>`;
+}
+function paintInstalledLocal() {
+  const box = $('installed-list');
+  if (!box) return;
+  const list = state.local_models || [];
+  if (!list.length) { box.innerHTML = '<div class="hint">No local models downloaded yet.</div>'; return; }
+  box.innerHTML = '';
   for (const m of list) {
-    const active = (appState.settings.model === m.id);
-    const row = document.createElement('div');
-    row.className = 'quant-row';
-    row.innerHTML = `<div><strong>${esc(m.display_name)}</strong> <span class="badge b-gpu">${esc(m.quant)}</span><div style="font:11px var(--mono);color:var(--dim)">${esc(m.id)} · ${fmtBytes(m.size_bytes)} · ${esc(m.backend)} (ngl=${m.gpu_layers})</div></div>`;
-    const acts = document.createElement('div');
-    acts.style.display = 'flex'; acts.style.gap = '6px';
-    const useBtn = document.createElement('button');
-    useBtn.className = active ? 'ghost-btn' : 'btn-primary';
-    useBtn.textContent = active ? 'Active' : 'Use Model';
-    useBtn.disabled = active;
-    useBtn.onclick = () => switchToModel(m.id);
-    const rmBtn = document.createElement('button');
-    rmBtn.className = 'btn-danger';
-    rmBtn.textContent = 'Delete';
-    rmBtn.onclick = async () => {
-      await fetch('/api/local-models/remove', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ id: m.id })
-      });
-      await refresh();
-      renderInstalledLocal();
-    };
-    acts.append(useBtn, rmBtn);
-    row.appendChild(acts);
-    wrap.appendChild(row);
+    const active = state.settings.model === m.id;
+    const r = document.createElement('div'); r.className = 'quant-row';
+    r.innerHTML = `<div><strong>${esc(m.display_name)}</strong> <span class="tag ok">${esc(m.quant)}</span><div class="hint">${esc(m.id)} · ${fmtBytes(m.size_bytes)} · ${esc(m.backend)} (ngl=${m.gpu_layers})</div></div>`;
+    const acts = document.createElement('div'); acts.className = 'row';
+    const u = document.createElement('button'); u.className = active ? 'btn sm' : 'btn primary sm'; u.textContent = active ? 'Active' : 'Use Model'; u.disabled = active;
+    u.onclick = () => saveSettings({ model: m.id });
+    const d = document.createElement('button'); d.className = 'btn danger sm'; d.textContent = 'Delete';
+    d.onclick = async () => { await fetch('/api/local-models/remove', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ id: m.id }) }); refresh(); };
+    acts.append(u, d);
+    r.appendChild(acts);
+    box.appendChild(r);
   }
 }
-
+function paintSheetJobs() {
+  const w = $('sheet-jobs-wrap');
+  if (!w) return;
+  const jobs = state.local_jobs || [];
+  if (!jobs.length) { w.innerHTML = ''; return; }
+  w.innerHTML = jobs.slice(0, 3).map(j => '<div class="card">' + jobInnerHtml(j) + '</div>').join('');
+}
 async function searchHf() {
-  const q = document.getElementById('hfSearchInput').value.trim();
+  const q = $('hf-q').value.trim();
   if (!q) return;
-  const btn = document.getElementById('hfSearchBtn');
-  const wrap = document.getElementById('hfResults');
-  btn.disabled = true;
-  wrap.innerHTML = '<div class="card">Searching Hugging Face for <code>' + esc(q) + '</code>…</div>';
+  $('hf-go').disabled = true;
+  $('hf-results').innerHTML = '<div class="hint">Searching Hugging Face…</div>';
   try {
     const res = await fetch('/api/local-models/search?q=' + encodeURIComponent(q));
     const data = await res.json();
-    if (!res.ok) {
-      wrap.innerHTML = '<div class="card">Search failed: ' + esc(data.error || res.status) + '</div>';
-      return;
-    }
-    const models = data.models || [];
-    if (!models.length) {
-      wrap.innerHTML = '<div class="card">No matching Hugging Face repositories found for <code>' + esc(q) + '</code>. Try including <code>GGUF</code> or an exact <code>owner/repo</code>.</div>';
-      return;
-    }
-    wrap.innerHTML = '';
-    for (const m of models) {
-      const card = document.createElement('div');
-      card.className = 'hf-repo';
-      const filesId = 'files_' + m.repo_id.replace(/[^a-zA-Z0-9]/g, '_');
-      card.innerHTML = `
-        <div class="hf-repo-head">
-          <div>
-            <strong>${esc(m.repo_id)}</strong>
-            ${m.has_gguf_tag ? '<span class="badge b-hybrid" style="margin-left:6px">GGUF</span>' : ''}
-            <div style="font:11px var(--mono);color:var(--dim)">${(m.downloads || 0).toLocaleString()} downloads · ${(m.likes || 0).toLocaleString()} likes</div>
-          </div>
-          <button class="ghost-btn" onclick="loadRepoFiles('${esc(m.repo_id)}','${filesId}')">Inspect Quants &amp; Fit</button>
-        </div>
-        <div id="${filesId}" style="display:none;gap:6px"></div>
-      `;
-      wrap.appendChild(card);
-    }
-  } finally {
-    btn.disabled = false;
+    hfResults = data.models || [];
+    paintHfResults();
+  } finally { $('hf-go').disabled = false; }
+}
+function paintHfResults() {
+  const box = $('hf-results');
+  if (!box) return;
+  if (!hfResults.length) { box.innerHTML = '<div class="hint">No matching repos found. Try adding GGUF or an exact owner/repo.</div>'; return; }
+  box.innerHTML = '';
+  for (const m of hfResults) {
+    const wrap = document.createElement('div'); wrap.className = 'card'; wrap.style.background = 'var(--bg)';
+    const fid = 'hf_f_' + m.repo_id.replace(/[^a-zA-Z0-9]/g,'_');
+    wrap.innerHTML = `<div class="row" style="justify-content:space-between"><div><strong>${esc(m.repo_id)}</strong> ${m.has_gguf_tag ? '<span class="tag blue">GGUF</span>' : ''}<div class="hint">${(m.downloads||0).toLocaleString()} downloads · ${(m.likes||0).toLocaleString()} likes</div></div><button class="btn sm" onclick="inspectHfRepo('${esc(m.repo_id)}','${fid}')">Check Quants &amp; Fit</button></div><div id="${fid}"></div>`;
+    box.appendChild(wrap);
+    if (hfFilesByRepo[m.repo_id]) paintRepoFiles(fid, hfFilesByRepo[m.repo_id]);
   }
 }
-
-async function loadRepoFiles(repoId, targetId) {
-  const box = document.getElementById(targetId);
-  box.style.display = 'grid';
-  box.innerHTML = '<div style="font:12px var(--mono);color:var(--dim)">Loading .gguf files and checking hardware compatibility…</div>';
-  const res = await fetch('/api/local-models/files?repo=' + encodeURIComponent(repoId));
+async function inspectHfRepo(repo, targetId) {
+  $(targetId).innerHTML = '<div class="hint" style="margin-top:8px">Checking .gguf files against your GPU &amp; RAM…</div>';
+  const res = await fetch('/api/local-models/files?repo=' + encodeURIComponent(repo));
   const data = await res.json();
-  if (!res.ok) {
-    box.innerHTML = '<div style="color:var(--magenta);font-size:12px">' + esc(data.error || 'Lookup failed') + '</div>';
-    return;
-  }
-  const files = data.files || [];
-  if (!files.length) {
-    box.innerHTML = '<div style="color:var(--dim);font-size:12px">No .gguf files in this repo. Try searching <code>' + esc(repoId.split('/').pop() + ' GGUF') + '</code>.</div>';
-    return;
-  }
+  hfFilesByRepo[repo] = data.files || [];
+  paintRepoFiles(targetId, hfFilesByRepo[repo]);
+}
+function paintRepoFiles(targetId, files) {
+  const box = $(targetId);
+  if (!box) return;
+  if (!files.length) { box.innerHTML = '<div class="hint" style="margin-top:8px">No .gguf files in this repo — search for a GGUF quant repo.</div>'; return; }
   box.innerHTML = '';
   for (const f of files) {
-    const tierClass = f.compatibility.tier === 'gpu_optimal' ? 'b-gpu'
-      : f.compatibility.tier === 'hybrid_gpu_ram' ? 'b-hybrid'
-      : f.compatibility.tier === 'cpu_ram_only' ? 'b-cpu' : 'b-large';
-    const row = document.createElement('div');
-    row.className = 'quant-row';
-    row.innerHTML = `
-      <div style="min-width:0">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <strong>${esc(f.quant)}</strong>
-          <span>${fmtBytes(f.size_bytes)}</span>
-          <span class="badge ${tierClass}">${esc(f.compatibility.label)}</span>
-          ${f.recommended ? '<span class="badge b-rec">Recommended</span>' : ''}
-        </div>
-        <div style="font:11px var(--mono);color:var(--dim);overflow-wrap:anywhere">${esc(f.filename)} — ${esc(f.compatibility.summary)}</div>
-      </div>
-    `;
-    const dlBtn = document.createElement('button');
-    dlBtn.className = f.compatibility.tier === 'too_large' ? 'ghost-btn' : 'btn-primary';
-    dlBtn.style.flexShrink = '0';
-    dlBtn.textContent = 'Download & Setup';
-    dlBtn.onclick = () => startDownload(f);
-    row.appendChild(dlBtn);
-    box.appendChild(row);
+    const cls = f.compatibility.tier === 'gpu_optimal' ? 'ok' : f.compatibility.tier === 'hybrid_gpu_ram' ? 'blue' : f.compatibility.tier === 'cpu_ram_only' ? 'warn' : 'err';
+    const r = document.createElement('div'); r.className = 'quant-row';
+    r.innerHTML = `<div style="min-width:0"><div class="row"><strong>${esc(f.quant)}</strong><span>${fmtBytes(f.size_bytes)}</span><span class="tag ${cls}">${esc(f.compatibility.label)}</span>${f.recommended ? '<span class="tag violet">Recommended</span>' : ''}</div><div class="hint" style="margin-top:3px">${esc(f.filename)} — ${esc(f.compatibility.summary)}</div></div>`;
+    const btn = document.createElement('button');
+    btn.className = f.compatibility.tier === 'too_large' ? 'btn sm' : 'btn primary sm';
+    btn.style.flexShrink = '0';
+    btn.textContent = 'Download & Setup';
+    btn.onclick = () => startDownload(f);
+    r.appendChild(btn);
+    box.appendChild(r);
   }
 }
 
 async function startDownload(f) {
-  if ('Notification' in window && Notification.permission === 'default') {
-    try { Notification.requestPermission(); } catch {}
-  }
+  if ('Notification' in window && Notification.permission === 'default') { try { Notification.requestPermission(); } catch {} }
   const res = await fetch('/api/local-models/download', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      repo_id: f.repo_id,
-      filename: f.filename,
-      download_url: f.download_url,
-      size_bytes: f.size_bytes,
-      quant: f.quant
-    })
+    method:'POST', headers:{'content-type':'application/json'},
+    body: JSON.stringify({ repo_id:f.repo_id, filename:f.filename, download_url:f.download_url, size_bytes:f.size_bytes, quant:f.quant })
   });
   const data = await res.json();
-  if (data.job) {
-    dismissedToasts.delete(data.job.job_id);
-    ensureJobPolling();
-    pollLocalJobs();
-  }
+  if (data.job) { dismissedToasts.delete(data.job.job_id); ensureJobPolling(); pollJobs(); }
 }
-
-async function cancelDownload(jobId) {
-  await fetch('/api/local-models/jobs/' + encodeURIComponent(jobId) + '/cancel', { method: 'POST' });
-  pollLocalJobs();
-}
-
-function ensureJobPolling() {
-  if (jobPoller) return;
-  jobPoller = setInterval(pollLocalJobs, 1000);
-}
-
-async function pollLocalJobs() {
+async function cancelJob(id) { await fetch('/api/local-models/jobs/' + encodeURIComponent(id) + '/cancel', { method:'POST' }); pollJobs(); }
+function ensureJobPolling() { if (!jobPoller) jobPoller = setInterval(pollJobs, 1000); }
+async function pollJobs() {
   try {
     const res = await fetch('/api/local-models/jobs');
     const data = await res.json();
-    appState.local_jobs = data.jobs || [];
-    appState.local_models = data.installed || [];
-    renderJobProgress();
-    renderInstalledLocal();
-    populateModelSelect(appState.settings.model);
-
-    const anyActive = appState.local_jobs.some(j => !['ready','failed','cancelled'].includes(j.stage));
-    if (!anyActive && jobPoller) {
-      clearInterval(jobPoller);
-      jobPoller = null;
+    state.local_jobs = data.jobs || [];
+    state.local_models = data.installed || [];
+    $('cnt-local').textContent = state.local_models.length;
+    paintSheetJobs();
+    paintInstalledLocal();
+    renderComposerPills();
+    renderToasts();
+    if (!state.local_jobs.some(j => !['ready','failed','cancelled'].includes(j.stage)) && jobPoller) {
+      clearInterval(jobPoller); jobPoller = null;
     }
   } catch {}
 }
-
-function renderJobProgress() {
-  const jobs = appState.local_jobs || [];
-  const dock = document.getElementById('toastDock');
-  const modalWrap = document.getElementById('modalJobsWrap');
-  const settingsOpen = document.getElementById('settingsModal').classList.contains('open');
-
-  // Inside Settings modal: always show active/recent jobs cleanly
-  if (modalWrap) {
-    if (!jobs.length) {
-      modalWrap.style.display = 'none';
-    } else {
-      modalWrap.style.display = 'grid';
-      modalWrap.innerHTML = jobs.slice(0, 3).map(renderJobCardHtml).join('');
-    }
-  }
-
-  // Persistent floating bottom-right toasts — stays visible even when Settings is closed!
+function jobInnerHtml(j) {
+  const active = !['ready','failed','cancelled'].includes(j.stage);
+  const pct = Math.max(0, Math.min(100, Math.round(j.percent || 0)));
+  const fillCls = j.stage === 'ready' ? 'done' : (j.stage === 'failed' || j.stage === 'cancelled') ? 'fail' : '';
+  const speed = j.speed_bps ? ' · ' + fmtBytes(j.speed_bps) + '/s' : '';
+  const bytes = j.total_bytes ? fmtBytes(j.downloaded_bytes) + ' / ' + fmtBytes(j.total_bytes) : '';
+  return `
+    <div class="toast-top"><strong>${esc(j.filename)}</strong><span class="tag ${j.stage==='ready'?'ok':j.stage==='failed'?'err':'blue'}">${esc(j.stage.toUpperCase())} ${pct}%</span></div>
+    <div class="meter"><i class="${fillCls}" style="width:${pct}%"></i></div>
+    <div class="toast-msg">${esc(j.message)}${bytes ? ' (' + bytes + speed + ')' : ''}</div>
+    <div class="row" style="justify-content:flex-end">
+      ${active ? `<button class="btn danger sm" onclick="cancelJob('${esc(j.job_id)}')">Cancel</button>` : ''}
+      ${j.stage === 'ready' ? `<button class="btn primary sm" onclick="saveSettings({model:'${esc(j.model_id)}'});dismissedToasts.add('${esc(j.job_id)}');renderToasts();">Switch to Model</button>` : ''}
+      ${!active ? `<button class="btn sm" onclick="dismissedToasts.add('${esc(j.job_id)}');renderToasts();">Dismiss</button>` : ''}
+    </div>`;
+}
+function renderToasts() {
+  const dock = $('toast-dock');
+  const sheetOpen = $('app-sheet').open && sheetTab === 'local';
   dock.innerHTML = '';
-  for (const j of jobs.slice(0, 4)) {
+  for (const j of (state.local_jobs || []).slice(0, 4)) {
     if (dismissedToasts.has(j.job_id)) continue;
     if (j.stage === 'ready' && !announcedReady.has(j.job_id)) {
       announcedReady.add(j.job_id);
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try { new Notification('SynCode Local Model Ready', { body: j.message }); } catch {}
-      }
+      if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('SynCode Model Ready', { body: j.message }); } catch {} }
     }
-    // Show floating toast whenever Settings is closed OR a job finished/failed
-    if (!settingsOpen || ['ready','failed'].includes(j.stage)) {
-      const el = document.createElement('div');
-      el.className = 'toast';
-      el.innerHTML = renderJobCardHtml(j, true);
+    if (!sheetOpen || ['ready','failed'].includes(j.stage)) {
+      const el = document.createElement('div'); el.className = 'toast';
+      el.innerHTML = jobInnerHtml(j);
       dock.appendChild(el);
     }
   }
 }
-
-function renderJobCardHtml(j, isToast) {
-  const active = !['ready','failed','cancelled'].includes(j.stage);
-  const fillClass = j.stage === 'ready' ? 'done' : (j.stage === 'failed' || j.stage === 'cancelled') ? 'fail' : '';
-  const pct = Math.max(0, Math.min(100, Math.round(j.percent || 0)));
-  const speed = j.speed_bps ? ' · ' + fmtBytes(j.speed_bps) + '/s' : '';
-  const bytesInfo = j.total_bytes ? fmtBytes(j.downloaded_bytes) + ' / ' + fmtBytes(j.total_bytes) : '';
-  return `
-    <div style="display:grid;gap:6px${isToast ? '' : ';padding:10px 12px;border-radius:11px;background:var(--surface);border:1px solid var(--line2)'}">
-      <div class="toast-top">
-        <strong>${esc(j.filename)}</strong>
-        <span style="font:700 11px var(--mono);color:${j.stage==='ready'?'var(--green)':j.stage==='failed'?'var(--magenta)':'var(--cyan)'}">${esc(j.stage.toUpperCase())} ${pct}%</span>
-      </div>
-      <div class="prog-track"><div class="prog-fill ${fillClass}" style="width:${pct}%"></div></div>
-      <div class="toast-msg">${esc(j.message)}${bytesInfo ? ' (' + bytesInfo + speed + ')' : ''}</div>
-      <div class="toast-actions">
-        ${active ? `<button class="btn-danger" style="padding:4px 10px;font-size:11px" onclick="cancelDownload('${esc(j.job_id)}')">Cancel</button>` : ''}
-        ${j.stage === 'ready' ? `<button class="btn-primary" style="padding:4px 10px;font-size:11px" onclick="switchToModel('${esc(j.model_id)}');dismissedToasts.add('${esc(j.job_id)}');renderJobProgress();">Switch to Model</button>` : ''}
-        ${!active ? `<button class="ghost-btn" style="height:24px;font-size:11px" onclick="dismissedToasts.add('${esc(j.job_id)}');renderJobProgress();">Dismiss</button>` : ''}
-      </div>
-    </div>
-  `;
+function showToast(title, msg, kind) {
+  const el = document.createElement('div'); el.className = 'toast';
+  el.innerHTML = `<div class="toast-top"><strong>${esc(title)}</strong><span class="tag ${kind==='done'?'ok':'blue'}">OK</span></div><div class="toast-msg">${esc(msg)}</div>`;
+  $('toast-dock').prepend(el);
+  setTimeout(() => el.remove(), 3800);
 }
 
-function showEphemeralToast(title, msg, kind) {
-  const dock = document.getElementById('toastDock');
-  const el = document.createElement('div');
-  el.className = 'toast';
-  el.innerHTML = `<div class="toast-top"><strong style="color:${kind==='done'?'var(--green)':'var(--cyan)'}">${esc(title)}</strong></div><div class="toast-msg">${esc(msg)}</div>`;
-  dock.prepend(el);
-  setTimeout(() => el.remove(), 4200);
+// Unified Findings Board (Bugs + Vulnerabilities + Full Status Pipeline)
+function renderFindingsContent(container) {
+  const all = state.findings || [];
+  const counts = {};
+  for (const [k] of FINDING_STATUSES) counts[k] = 0;
+  for (const f of all) counts[f.status] = (counts[f.status] || 0) + 1;
+
+  const head = document.createElement('div'); head.className = 'page-head';
+  head.innerHTML = `<h2>Findings Board (${all.length})</h2><div class="choice-set">
+    <button aria-pressed="${findingKindFilter==='all'}" onclick="findingKindFilter='all';refreshViews()">All</button>
+    <button aria-pressed="${findingKindFilter==='bug'}" onclick="findingKindFilter='bug';refreshViews()">Bugs (${all.filter(x=>x.kind==='bug').length})</button>
+    <button aria-pressed="${findingKindFilter==='vulnerability'}" onclick="findingKindFilter='vulnerability';refreshViews()">Vulns (${all.filter(x=>x.kind==='vulnerability').length})</button>
+  </div>`;
+  container.appendChild(head);
+
+  const bar = document.createElement('div'); bar.className = 'row'; bar.style.marginBottom = '14px';
+  const allB = document.createElement('button'); allB.className = 'btn sm' + (findingStatusFilter==='all' ? ' primary' : '');
+  allB.textContent = 'All Status'; allB.onclick = () => { findingStatusFilter='all'; refreshViews(); };
+  bar.appendChild(allB);
+  for (const [k, lbl] of FINDING_STATUSES) {
+    const b = document.createElement('button');
+    b.className = 'btn sm' + (findingStatusFilter===k ? ' primary' : '');
+    b.textContent = `${lbl}: ${counts[k]||0}`;
+    b.onclick = () => { findingStatusFilter = (findingStatusFilter===k ? 'all' : k); refreshViews(); };
+    bar.appendChild(b);
+  }
+  container.appendChild(bar);
+
+  const items = all.filter(f => (findingKindFilter==='all'||f.kind===findingKindFilter) && (findingStatusFilter==='all'||f.status===findingStatusFilter));
+  if (!items.length) {
+    const e = document.createElement('div'); e.className = 'card';
+    e.innerHTML = '<div class="hint">No bugs or vulnerabilities match this filter yet.</div>';
+    container.appendChild(e); return;
+  }
+  for (const f of items) {
+    const c = document.createElement('div'); c.className = 'card';
+    const sevCls = f.severity==='critical'?'err':f.severity==='high'?'warn':f.severity==='medium'?'violet':'blue';
+    c.innerHTML = `<h3><span>${esc(f.title)}</span><span class="row"><span class="tag ${sevCls}">${esc(f.severity)}</span><span class="tag">${esc(f.kind)}</span></span></h3>
+      <div class="hint" style="font-family:var(--mono);margin-bottom:6px">${esc(f.location)} · ${esc(f.evidence_hash)}</div>
+      <p style="margin:0 0 12px;color:var(--text2);font-size:13px">${esc(f.summary)}</p>`;
+    const foot = document.createElement('div'); foot.className = 'row'; foot.style.justifyContent = 'space-between';
+    const sel = document.createElement('select'); sel.className = 'inp'; sel.style.width = 'auto';
+    for (const [k, lbl] of FINDING_STATUSES) {
+      const o = document.createElement('option'); o.value = k; o.textContent = lbl; if (f.status === k) o.selected = true; sel.appendChild(o);
+    }
+    sel.onchange = async () => {
+      await fetch('/api/findings/' + encodeURIComponent(f.id) + '/status', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ status: sel.value }) });
+      refresh();
+    };
+    const rep = document.createElement('button'); rep.className = 'btn sm'; rep.textContent = 'Draft Report & Fix';
+    rep.onclick = () => openReport(f.id, f.title);
+    foot.append(sel, rep);
+    c.appendChild(foot);
+    container.appendChild(c);
+  }
 }
 
-async function resetSession() {
-  await fetch('/api/session/reset', { method: 'POST' });
-  showApproval(null);
-  document.getElementById('statusText').textContent = 'Session reset';
+function renderFixesContent(container) {
+  const fixes = state.fixes || [], cps = state.checkpoints || [];
+  const h1 = document.createElement('div'); h1.className = 'page-head'; h1.innerHTML = `<h2>Isolated Git Fix Branches (${fixes.length})</h2>`;
+  container.appendChild(h1);
+  if (!fixes.length) {
+    const e = document.createElement('div'); e.className = 'card'; e.innerHTML = '<div class="hint">No isolated Git fix branches queued yet.</div>'; container.appendChild(e);
+  } else {
+    for (const fx of fixes) {
+      const c = document.createElement('div'); c.className = 'card';
+      c.innerHTML = `<h3><span>${esc(fx.title)}</span><span class="tag ${fx.status==='merged'?'ok':fx.status==='queued'?'blue':''}">${esc(fx.status)}</span></h3>
+        <div class="hint" style="font-family:var(--mono);margin-bottom:6px">${esc(fx.branch_name)}</div>
+        <p style="margin:0 0 10px;color:var(--text2);font-size:13px">${esc(fx.summary)}</p>`;
+      const acts = document.createElement('div'); acts.className = 'row';
+      if (fx.status === 'queued') {
+        const m = document.createElement('button'); m.className = 'btn primary sm'; m.textContent = 'Merge Branch'; m.onclick = () => actFix(fx.id,'merge');
+        const d = document.createElement('button'); d.className = 'btn danger sm'; d.textContent = 'Drop'; d.onclick = () => actFix(fx.id,'drop');
+        acts.append(m, d);
+      } else if (fx.status === 'merged') {
+        const r = document.createElement('button'); r.className = 'btn danger sm'; r.textContent = '1-Click Revert'; r.onclick = () => actFix(fx.id,'revert');
+        acts.append(r);
+      }
+      if (acts.childNodes.length) c.appendChild(acts);
+      container.appendChild(c);
+    }
+  }
+  const h2 = document.createElement('div'); h2.className = 'page-head'; h2.style.marginTop = '18px'; h2.innerHTML = `<h2>Per-Turn Checkpoints (${cps.length})</h2>`;
+  container.appendChild(h2);
+  if (!cps.length) {
+    const e = document.createElement('div'); e.className = 'card'; e.innerHTML = '<div class="hint">File edits automatically snapshot here for 1-click rewind.</div>'; container.appendChild(e);
+  } else {
+    for (const cp of cps) {
+      const c = document.createElement('div'); c.className = 'card';
+      c.innerHTML = `<h3><span>${esc(cp.label)}</span><span class="tag">${cp.files.length} file(s)</span></h3><div class="hint" style="font-family:var(--mono);margin-bottom:10px">${esc(cp.id)}</div>`;
+      const acts = document.createElement('div'); acts.className = 'row';
+      const df = document.createElement('button'); df.className = 'btn sm'; df.textContent = 'View Diff'; df.onclick = () => openCpDiff(cp.id);
+      const rw = document.createElement('button'); rw.className = 'btn danger sm'; rw.textContent = '1-Click Rewind'; rw.onclick = async () => { await fetch('/api/checkpoints/'+encodeURIComponent(cp.id)+'/rewind',{method:'POST'}); showToast('Rewound','Files restored from '+cp.id,'done'); refresh(); };
+      acts.append(df, rw);
+      c.appendChild(acts);
+      container.appendChild(c);
+    }
+  }
+}
+
+function renderSheetMemory(body) {
+  body.innerHTML = `<div class="page-head"><h2>Workspace Memory (SQLite FTS5)</h2><input class="inp" style="width:260px" placeholder="Search observations…" oninput="searchMem(this.value)"></div><div id="mem-list"></div>`;
+  paintMemoryList();
+}
+function paintMemoryList() {
+  const box = $('mem-list'); if (!box) return;
+  const items = state.memory || [];
+  if (!items.length) { box.innerHTML = '<div class="card"><div class="hint">No observations yet. Verified findings, fixes, and sessions are indexed automatically.</div></div>'; return; }
+  box.innerHTML = '';
+  for (const m of items) {
+    const c = document.createElement('div'); c.className = 'card';
+    c.innerHTML = `<h3><span>${esc(m.title)}</span><span class="tag blue">${esc(m.category)} · ${m.relevance_hits} hits</span></h3><p style="margin:0 0 10px;color:var(--text2);font-size:13px">${esc(m.detail)}</p>`;
+    const del = document.createElement('button'); del.className = 'btn danger sm'; del.textContent = 'Forget';
+    del.onclick = async () => { await fetch('/api/memory/' + encodeURIComponent(m.id), { method:'DELETE' }); refresh(); };
+    c.appendChild(del);
+    box.appendChild(c);
+  }
+}
+async function searchMem(q){ const r = await fetch('/api/memory?q='+encodeURIComponent(q||'')); const d = await r.json(); state.memory = d.observations||[]; paintMemoryList(); }
+
+function renderSheetSkills(body) {
+  const active = new Set((state.settings.active_skills || []).map(x => x.toLowerCase()));
+  body.innerHTML = `<div class="page-head"><h2>Skills &amp; MCP Plugins</h2></div><div class="card"><h3>Workspace Skills</h3><div id="sk-list"></div>
+    <div style="margin-top:12px;display:grid;gap:8px"><input class="inp" id="sk-name" placeholder="New custom skill name (e.g. rust-audit)"><textarea class="inp" id="sk-body" rows="3" placeholder="Markdown checklist…"></textarea><div class="row" style="justify-content:flex-end"><button class="btn primary sm" onclick="addSkill()">Save Skill</button></div></div></div>
+    <div class="card"><h3>MCP Stdio Plugins (Deferred Loading)</h3><div id="mcp-list"></div>
+    <div class="grid2" style="margin-top:12px"><input class="inp" id="mcp-name" placeholder="Server name"><input class="inp" id="mcp-cmd" placeholder="Command (e.g. npx, python)"></div>
+    <div class="row" style="margin-top:8px"><input class="inp" id="mcp-args" style="flex:1" placeholder="Space-separated args"><button class="btn primary sm" onclick="addPlugin()">Register MCP</button></div></div>`;
+
+  const sl = $('sk-list');
+  for (const sk of (state.skills || [])) {
+    const on = active.has(sk.name.toLowerCase());
+    const r = document.createElement('div'); r.className = 'setting-row';
+    r.innerHTML = `<div><b>${esc(sk.name)}</b><span>${esc(sk.description)}</span></div>`;
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = on;
+    cb.onchange = () => {
+      const cur = (state.settings.active_skills || []).filter(x => x.toLowerCase() !== sk.name.toLowerCase());
+      if (cb.checked) cur.push(sk.name);
+      saveSettings({ active_skills: cur });
+    };
+    r.appendChild(cb); sl.appendChild(r);
+  }
+  const ml = $('mcp-list');
+  const plugs = state.plugins || [];
+  if (!plugs.length) ml.innerHTML = '<div class="hint">No MCP stdio servers configured yet.</div>';
+  else for (const p of plugs) {
+    const r = document.createElement('div'); r.className = 'quant-row';
+    r.innerHTML = `<div><strong>${esc(p.name)}</strong><div class="hint">${esc(p.command)} ${esc((p.args||[]).join(' '))}</div></div>`;
+    const rm = document.createElement('button'); rm.className = 'btn danger sm'; rm.textContent = 'Remove';
+    rm.onclick = async () => { await fetch('/api/plugins/'+encodeURIComponent(p.name),{method:'DELETE'}); refresh(); };
+    r.appendChild(rm); ml.appendChild(r);
+  }
+}
+async function addSkill(){ const name=$('sk-name').value.trim(), body=$('sk-body').value.trim(); if(!name||!body)return; await fetch('/api/skills',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,body})}); refresh(); }
+async function addPlugin(){ const name=$('mcp-name').value.trim(), command=$('mcp-cmd').value.trim(), args=$('mcp-args').value.trim().split(/\s+/).filter(Boolean); if(!name||!command)return; await fetch('/api/plugins',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,command,args,enabled:true})}); refresh(); }
+
+async function actFix(id, action){ await fetch('/api/fixes/'+encodeURIComponent(id)+'/'+action,{method:'POST'}); refresh(); }
+async function openReport(id, title){ const r = await fetch('/api/findings/'+encodeURIComponent(id)+'/report'); const d = await r.json(); viewerText = d.markdown||d.error||''; $('viewer-title').textContent='Report: '+title; $('viewer-pre').textContent=viewerText; $('viewer-dlg').showModal(); }
+async function openCpDiff(id){ const r = await fetch('/api/checkpoints/'+encodeURIComponent(id)+'/diff'); const d = await r.json(); viewerText = d.diff||d.error||''; $('viewer-title').textContent='Checkpoint Diff: '+id; $('viewer-pre').textContent=viewerText; $('viewer-dlg').showModal(); }
+async function copyViewer(){ try{ await navigator.clipboard.writeText(viewerText); showToast('Copied','Markdown copied to clipboard.','done'); }catch{} }
+
+function openSideQ(){ $('sideq-out').style.display='none'; $('sideq-dlg').showModal(); $('sideq-input').focus(); }
+async function runSideQ(){
+  const q = $('sideq-input').value.trim(); if (!q) return;
+  $('sideq-go').disabled = true; $('sideq-out').style.display = 'block'; $('sideq-out').textContent = 'Thinking…';
+  try {
+    const r = await fetch('/api/side-question',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:q})});
+    const d = await r.json();
+    $('sideq-out').innerHTML = d.answer ? fmtMd(d.answer) : esc(d.error || 'Error');
+  } finally { $('sideq-go').disabled = false; }
+}
+
+async function saveSettings(patch) {
+  const merged = Object.assign({}, state.settings, patch);
+  await fetch('/api/settings', { method:'PUT', headers:{'content-type':'application/json'}, body:JSON.stringify(merged) });
   await refresh();
 }
-
+async function resetSession() {
+  await fetch('/api/session/reset', { method:'POST' });
+  renderApproval(null);
+  await refresh();
+}
 async function sendApproval(approved) {
-  document.getElementById('statusText').textContent = approved ? 'Executing approved tool…' : 'Denying tool…';
-  showApproval(null);
+  renderApproval(null);
+  $('statustext').textContent = approved ? 'Running approved tool…' : 'Denying…';
+  $('status-dot').className = 'dot busy';
   try {
-    const res = await fetch('/api/approve', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ approved })
-    });
-    const out = await res.json();
-    if (!res.ok) appendMsgDom('assistant', 'Error: ' + (out.error || res.status));
-    else if (out.pending_approval) showApproval(out.pending_approval);
-    else if (out.final_answer) appendMsgDom('assistant', out.final_answer, out.effort + ' · ' + out.rounds_executed + ' rounds · prefix ' + out.telemetry.prefix_hash);
+    const r = await fetch('/api/approve', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ approved }) });
+    const out = await r.json();
+    if (out.pending_approval) renderApproval(out.pending_approval);
   } finally {
-    document.getElementById('statusText').textContent = 'Ready';
+    $('statustext').textContent = 'Ready';
+    $('status-dot').className = 'dot';
     refresh();
   }
+}
+
+async function submitPrompt() {
+  if (sending) return;
+  const box = $('msg'), prompt = box.value.trim();
+  if (!prompt) return;
+  box.value = ''; box.style.height = 'auto';
+  sending = true; $('send').disabled = true;
+  $('statustext').textContent = 'Running…'; $('status-dot').className = 'dot busy';
+
+  // Optimistic append
+  state.chat_turns = (state.chat_turns || []).concat([{ role:'user', content:prompt, meta:'' }]);
+  renderStage();
+  try {
+    const res = await fetch('/api/chat', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ prompt, mode }) });
+    const out = await res.json();
+    if (!res.ok) {
+      state.chat_turns.push({ role:'assistant', content:'Error: ' + (out.error || res.status), meta:'error' });
+      renderStage();
+    } else if (out.pending_approval) {
+      renderApproval(out.pending_approval);
+      $('statustext').textContent = 'Awaiting approval'; $('status-dot').className = 'dot ask';
+      return;
+    }
+  } catch (err) {
+    state.chat_turns.push({ role:'assistant', content:'Request failed: ' + err, meta:'error' });
+    renderStage();
+  } finally {
+    sending = false; $('send').disabled = false;
+    if (!$('approval-card').classList.contains('show')) { $('statustext').textContent = 'Ready'; $('status-dot').className = 'dot'; }
+    refresh();
+  }
+}
+
+function refreshViews() {
+  renderDock();
+  if ($('app-sheet').open) renderSheet();
 }
 
 async function refresh() {
   const res = await fetch('/api/state');
-  const data = await res.json();
-  appState = data;
-  const s = data.settings || {};
+  state = await res.json();
+  const s = state.settings || {};
 
-  document.getElementById('wsPath').textContent = data.workspace;
-  document.getElementById('modelLabel').textContent = s.model || data.model;
-  document.getElementById('effortSelect').value = s.effort || 'medium';
-  document.getElementById('effortBadge').textContent = s.effort || 'medium';
-  document.getElementById('effortBadge').className = 'chip ' + (s.effort === 'persistent' ? 'magenta' : '');
-  document.getElementById('permBadge').textContent = s.permission_mode === 'ask' ? 'ask / review' : 'turbo';
-  document.getElementById('permBadge').className = 'chip ' + (s.permission_mode === 'ask' ? 'amber' : 'green');
-  document.getElementById('ctxBudgetLabel').textContent = 'Context: ' + Math.round((s.max_context_tokens || 128000) / 1000) + 'k';
+  const wsParts = (state.workspace || 'local').split(/[\\/]/).filter(Boolean);
+  $('ws-short').textContent = wsParts[wsParts.length - 1] || 'local';
+  $('cnt-findings').textContent = (state.findings || []).length;
+  $('cnt-fixes').textContent = (state.fixes || []).length;
+  $('cnt-local').textContent = (state.local_models || []).length;
+  $('cnt-mem').textContent = (state.memory || []).length;
 
-  document.querySelectorAll('.perm-btn').forEach(b => {
-    b.dataset.active = String(b.dataset.perm === (s.permission_mode || 'turbo'));
-  });
-
-  if (data.metrics && data.metrics[0]) {
-    const m = data.metrics[0];
+  const m = (state.metrics || [])[0];
+  const maxCtx = s.max_context_tokens || 128000;
+  if (m) {
     const pct = m.prompt_tokens ? Math.round((m.cached_tokens / m.prompt_tokens) * 100) : 0;
-    document.getElementById('cacheHash').textContent = 'prefix: ' + m.prefix_hash;
-    document.getElementById('cacheStats').textContent = pct + '% cached · ' + (m.prompt_tokens + m.completion_tokens).toLocaleString() + ' tok';
+    const frac = Math.min(1, (m.prompt_tokens || 0) / maxCtx);
+    $('ctx-arc').setAttribute('stroke-dasharray', (frac * 56.55).toFixed(2) + ' 56.55');
+    $('ctx-usage').textContent = pct + '% cached · ' + Math.round(maxCtx / 1000) + 'K';
+    $('side-prefix').textContent = m.prefix_hash;
+  } else {
+    $('ctx-usage').textContent = '0% · ' + Math.round(maxCtx / 1000) + 'K';
   }
-  showApproval(data.pending_approval || null);
-  if (data.chat_turns && data.chat_turns.length) renderChat(data.chat_turns);
-  renderRight();
-  renderJobProgress();
-  if ((data.local_jobs || []).some(j => !['ready','failed','cancelled'].includes(j.stage))) {
-    ensureJobPolling();
-  }
-}
 
-document.getElementById('form').onsubmit = async (e) => {
-  e.preventDefault();
-  const box = document.getElementById('prompt');
-  const text = box.value.trim();
-  if (!text) return;
-  box.value = '';
-  appendMsgDom('user', text);
-  const btn = document.getElementById('sendBtn');
-  btn.disabled = true;
-  document.getElementById('statusText').textContent = 'Running…';
-  try {
-    const res = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ prompt: text, mode })
-    });
-    const out = await res.json();
-    if (!res.ok) {
-      appendMsgDom('assistant', 'Error: ' + (out.error || res.status));
-    } else if (out.pending_approval) {
-      showApproval(out.pending_approval);
-      document.getElementById('statusText').textContent = 'Awaiting approval';
-      return;
-    } else {
-      appendMsgDom(
-        'assistant',
-        out.final_answer || '(completed)',
-        out.effort + ' · ' + out.rounds_executed + ' rounds · saved ' + (out.tokens_saved_by_diet || 0) + ' diet tok · prefix ' + out.telemetry.prefix_hash
-      );
-    }
-  } catch (err) {
-    appendMsgDom('assistant', 'Request failed: ' + err);
-  } finally {
-    btn.disabled = false;
-    if (!document.getElementById('approvalBar').classList.contains('show')) {
-      document.getElementById('statusText').textContent = 'Ready';
-    }
-    refresh();
-  }
-};
+  renderComposerPills();
+  renderStage();
+  renderApproval(state.pending_approval || null);
+  refreshViews();
+  renderToasts();
+  if ((state.local_jobs || []).some(j => !['ready','failed','cancelled'].includes(j.stage))) ensureJobPolling();
+}
 
 refresh();
 </script>
