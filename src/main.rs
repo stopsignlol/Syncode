@@ -22,6 +22,9 @@ use syncode::mcp::{
     McpServerConfig, load_plugin_configs, register_mcp_plugins, remove_plugin_config,
     upsert_plugin_config,
 };
+use syncode::provider::LlmProvider;
+use syncode::provider::local::LocalOpenAiProvider;
+use syncode::provider::openai_compat::OpenAiCompatProvider;
 use syncode::provider::syntax::SyntaxProvider;
 use syncode::reports::render_finding_report;
 use syncode::skills::load_all_skills;
@@ -43,6 +46,18 @@ struct Cli {
     /// Model slug routed via Syntax.rip (e.g. anthropic/claude-sonnet-4.6, deepseek/deepseek-v3.2, z-ai/glm-5)
     #[arg(long, global = true, env = "SYNTAX_MODEL")]
     model: Option<String>,
+
+    /// API provider: syntax (default), openrouter, or custom:<id>
+    #[arg(long, global = true, env = "SYNCODE_PROVIDER")]
+    provider: Option<String>,
+
+    /// Optional custom OpenAI-compatible base URL (e.g. https://api.together.xyz/v1)
+    #[arg(long, global = true)]
+    custom_url: Option<String>,
+
+    /// Optional API key override for OpenRouter or custom OpenAI-compatible provider
+    #[arg(long, global = true)]
+    api_key: Option<String>,
 
     /// Optional pass-through provider if you attached your own DeepSeek or GLM key on Syntax.rip
     #[arg(long, global = true)]
@@ -198,6 +213,24 @@ fn build_config(
     if let Some(m) = &cli.model {
         cfg.model = m.clone();
     }
+    if let Some(p) = &cli.provider {
+        cfg.active_provider = p.trim().to_string();
+    }
+    if let Some(key) = &cli.api_key {
+        cfg.openrouter_api_key = Some(key.clone());
+        cfg.api_key = Some(key.clone());
+    }
+    if let Some(url) = &cli.custom_url {
+        let id = "cli".to_string();
+        cfg.active_provider = format!("custom:{id}");
+        cfg.custom_providers.push(syncode::config::CustomProviderConfig {
+            id,
+            name: "CLI Custom".into(),
+            base_url: url.clone(),
+            api_key: cli.api_key.clone().unwrap_or_default(),
+            default_model: cfg.model.clone(),
+        });
+    }
     if let Some(b) = &cli.byok {
         cfg.byok_provider = match b.trim().to_ascii_lowercase().as_str() {
             "deepseek" => Some(ByokProvider::Deepseek),
@@ -226,6 +259,44 @@ fn build_config(
             .collect();
     }
     Ok(cfg)
+}
+
+fn build_cli_provider(cfg: &SynCodeConfig) -> Result<Arc<dyn LlmProvider>> {
+    if cfg.model.starts_with("local/") {
+        let installed = load_installed_models(&cfg.local_models_path())
+            .into_iter()
+            .find(|m| m.id == cfg.model)
+            .ok_or_else(|| {
+                SynCodeError::Config(format!("local model '{}' is not installed", cfg.model))
+            })?;
+        let ep = format!("http://127.0.0.1:{}/v1/chat/completions", installed.port);
+        return Ok(Arc::new(LocalOpenAiProvider::new(ep, installed.id)?));
+    }
+    let prov = cfg.active_provider.trim();
+    if prov.eq_ignore_ascii_case("openrouter") {
+        let key = cfg
+            .openrouter_api_key
+            .clone()
+            .or_else(|| std::env::var("OPENROUTER_API_KEY").ok())
+            .unwrap_or_default();
+        return Ok(Arc::new(OpenAiCompatProvider::openrouter(key)?));
+    }
+    if let Some(custom_id) = prov.strip_prefix("custom:") {
+        let found = cfg
+            .custom_providers
+            .iter()
+            .find(|p| p.id == custom_id)
+            .ok_or_else(|| {
+                SynCodeError::Config(format!("custom provider '{custom_id}' not found"))
+            })?;
+        let key = if found.api_key.trim().is_empty() {
+            None
+        } else {
+            Some(found.api_key.clone())
+        };
+        return Ok(Arc::new(OpenAiCompatProvider::custom(&found.base_url, key)?));
+    }
+    Ok(Arc::new(SyntaxProvider::from_config(cfg)?))
 }
 
 #[tokio::main]
@@ -522,7 +593,7 @@ async fn run() -> Result<()> {
                 None => None,
             };
             let repo_map = build_repo_map(&cfg.workspace, 180);
-            let provider = Arc::new(SyntaxProvider::from_config(&cfg)?);
+            let provider = build_cli_provider(&cfg)?;
             let mut registry = default_registry();
             let _ = register_mcp_plugins(&cfg.plugins_path(), &mut registry).await;
             let mut session = AgentSession::new(
@@ -576,7 +647,7 @@ async fn run() -> Result<()> {
                 None => None,
             };
             let repo_map = build_repo_map(&cfg.workspace, 180);
-            let provider = Arc::new(SyntaxProvider::from_config(&cfg)?);
+            let provider = build_cli_provider(&cfg)?;
             let mut registry = default_registry();
             let _ = register_mcp_plugins(&cfg.plugins_path(), &mut registry).await;
             let mut session = AgentSession::new(

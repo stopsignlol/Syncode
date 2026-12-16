@@ -29,6 +29,7 @@ use crate::mcp::{
 };
 use crate::provider::LlmProvider;
 use crate::provider::local::LocalOpenAiProvider;
+use crate::provider::openai_compat::OpenAiCompatProvider;
 use crate::provider::syntax::SyntaxProvider;
 use crate::reports::render_finding_report;
 use crate::skills::{load_all_skills, save_custom_skill};
@@ -149,11 +150,39 @@ async fn resolve_provider(
             .ensure_model_endpoint(&cfg.model)
             .await?;
         let local = LocalOpenAiProvider::new(endpoint, served_model)?;
-        Ok(Arc::new(local))
-    } else {
-        let syntax = SyntaxProvider::from_config(cfg)?;
-        Ok(Arc::new(syntax))
+        return Ok(Arc::new(local));
     }
+
+    let prov = cfg.active_provider.trim();
+    if prov.eq_ignore_ascii_case("openrouter") {
+        let key = cfg
+            .openrouter_api_key
+            .clone()
+            .or_else(|| std::env::var("OPENROUTER_API_KEY").ok())
+            .unwrap_or_default();
+        return Ok(Arc::new(OpenAiCompatProvider::openrouter(key)?));
+    }
+
+    if let Some(custom_id) = prov.strip_prefix("custom:") {
+        let found = cfg
+            .custom_providers
+            .iter()
+            .find(|p| p.id == custom_id)
+            .ok_or_else(|| {
+                crate::error::SynCodeError::Config(format!(
+                    "custom provider '{custom_id}' not found in Settings"
+                ))
+            })?;
+        let key = if found.api_key.trim().is_empty() {
+            None
+        } else {
+            Some(found.api_key.clone())
+        };
+        return Ok(Arc::new(OpenAiCompatProvider::custom(&found.base_url, key)?));
+    }
+
+    let syntax = SyntaxProvider::from_config(cfg)?;
+    Ok(Arc::new(syntax))
 }
 
 async fn post_chat(
@@ -181,6 +210,7 @@ async fn post_chat(
                 || s.config().effort != settings.effort
                 || s.config().permission_mode != settings.permission_mode
                 || s.config().model != settings.model
+                || s.config().active_provider != settings.active_provider
         })
         .unwrap_or(true);
 

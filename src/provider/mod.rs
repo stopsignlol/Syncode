@@ -1,5 +1,6 @@
 pub mod cache;
 pub mod local;
+pub mod openai_compat;
 pub mod syntax;
 
 use std::future::Future;

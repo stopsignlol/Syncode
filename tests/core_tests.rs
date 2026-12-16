@@ -838,3 +838,37 @@ async fn subagent_retest_finding_and_side_question_preserve_main_context() {
     );
     assert!(!no_sub_session.sealed_system().contains("spawn_subagent:"));
 }
+
+#[test]
+fn openrouter_and_custom_openai_compatible_providers_validate_and_persist() {
+    use syncode::config::CustomProviderConfig;
+    use syncode::provider::openai_compat::OpenAiCompatProvider;
+
+    assert!(OpenAiCompatProvider::openrouter("".into()).is_err());
+    let or = OpenAiCompatProvider::openrouter("sk-or-v1-test".into()).unwrap();
+    assert_eq!(or.endpoint(), "https://openrouter.ai/api/v1/chat/completions");
+
+    let custom = OpenAiCompatProvider::custom("https://api.together.xyz/v1/", Some("k".into())).unwrap();
+    assert_eq!(custom.endpoint(), "https://api.together.xyz/v1/chat/completions");
+
+    let dir = tempdir().unwrap();
+    let cfg = SynCodeConfig::for_workspace(dir.path());
+    let store = WorklogStore::open(&cfg.db_path()).unwrap();
+    let settings = WorkspaceSettings {
+        active_provider: "custom:together".into(),
+        openrouter_api_key: "sk-or-v1-saved".into(),
+        custom_providers: vec![CustomProviderConfig {
+            id: "together".into(),
+            name: "Together".into(),
+            base_url: "https://api.together.xyz/v1".into(),
+            api_key: "tok".into(),
+            default_model: "meta-llama/Llama-3.3-70B".into(),
+        }],
+        ..WorkspaceSettings::default()
+    };
+    store.save_settings(&settings).unwrap();
+    let loaded = store.load_settings().unwrap();
+    assert_eq!(loaded.active_provider, "custom:together");
+    assert_eq!(loaded.openrouter_api_key, "sk-or-v1-saved");
+    assert_eq!(loaded.custom_providers.len(), 1);
+}

@@ -170,9 +170,34 @@ fn default_true() -> bool {
     true
 }
 
+fn default_provider() -> String {
+    "syntax".into()
+}
+
+/// User-defined OpenAI-compatible provider add-on (e.g. Together, Groq, vLLM, LM Studio, self-hosted).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CustomProviderConfig {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    #[serde(default)]
+    pub api_key: String,
+    #[serde(default)]
+    pub default_model: String,
+}
+
 /// Persisted workspace-level preferences editable in the Web UI Settings modal or CLI.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkspaceSettings {
+    /// Active provider: `"syntax"` (default), `"openrouter"`, or `"custom:<id>"`.
+    #[serde(default = "default_provider")]
+    pub active_provider: String,
+    /// Optional saved OpenRouter API key (falls back to `OPENROUTER_API_KEY` env var).
+    #[serde(default)]
+    pub openrouter_api_key: String,
+    /// Saved custom OpenAI-compatible API providers.
+    #[serde(default)]
+    pub custom_providers: Vec<CustomProviderConfig>,
     pub model: String,
     pub effort: EffortLevel,
     pub permission_mode: PermissionMode,
@@ -188,6 +213,9 @@ pub struct WorkspaceSettings {
 impl Default for WorkspaceSettings {
     fn default() -> Self {
         Self {
+            active_provider: default_provider(),
+            openrouter_api_key: String::new(),
+            custom_providers: Vec::new(),
             model: DEFAULT_MODEL.to_string(),
             effort: EffortLevel::Medium,
             permission_mode: PermissionMode::Turbo,
@@ -206,7 +234,13 @@ impl Default for WorkspaceSettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SynCodeConfig {
-    /// Control-plane base URL. SynCode routes exclusively through Syntax.rip.
+    /// Active provider selector (`"syntax"`, `"openrouter"`, or `"custom:<id>"`).
+    pub active_provider: String,
+    /// Optional OpenRouter API key (`OPENROUTER_API_KEY` env var or saved in Settings).
+    pub openrouter_api_key: Option<String>,
+    /// Saved custom OpenAI-compatible API providers.
+    pub custom_providers: Vec<CustomProviderConfig>,
+    /// Control-plane base URL for Syntax.rip.
     pub syntax_url: String,
     /// Syntax API key (`sk-syn_...`).
     pub api_key: Option<String>,
@@ -244,6 +278,14 @@ impl SynCodeConfig {
     pub fn for_workspace(workspace: impl AsRef<Path>) -> Self {
         let effort = EffortLevel::Medium;
         Self {
+            active_provider: std::env::var("SYNCODE_PROVIDER")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+                .unwrap_or_else(default_provider),
+            openrouter_api_key: std::env::var("OPENROUTER_API_KEY")
+                .ok()
+                .filter(|v| !v.trim().is_empty()),
+            custom_providers: Vec::new(),
             syntax_url: std::env::var("SYNTAX_BASE_URL")
                 .ok()
                 .filter(|v| !v.trim().is_empty())
@@ -272,6 +314,15 @@ impl SynCodeConfig {
     }
 
     pub fn apply_settings(&mut self, s: &WorkspaceSettings) {
+        self.active_provider = if s.active_provider.trim().is_empty() {
+            default_provider()
+        } else {
+            s.active_provider.clone()
+        };
+        if !s.openrouter_api_key.trim().is_empty() {
+            self.openrouter_api_key = Some(s.openrouter_api_key.clone());
+        }
+        self.custom_providers = s.custom_providers.clone();
         self.model = s.model.clone();
         self.effort = s.effort;
         self.permission_mode = s.permission_mode;

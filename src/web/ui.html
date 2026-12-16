@@ -421,9 +421,30 @@
 
     <div id="panel-general" style="display:grid;gap:12px">
       <div class="field">
-        <label for="setModelSelect">Active Model (Cloud via Syntax.rip OR Installed Local Model)</label>
+        <label for="setProvider">API Provider (Syntax.rip, OpenRouter, or Custom OpenAI-Compatible)</label>
+        <select id="setProvider" onchange="onProviderChange()"></select>
+      </div>
+      <div class="field" id="openrouterKeyWrap" style="display:none">
+        <label for="setOpenRouterKey">OpenRouter API Key (saved locally in workspace SQLite, or set OPENROUTER_API_KEY env)</label>
+        <input type="text" id="setOpenRouterKey" placeholder="sk-or-v1-...">
+      </div>
+      <div class="field">
+        <label for="setModelSelect">Active Model (Cloud / OpenRouter / Custom / Installed Local Model)</label>
         <select id="setModelSelect" onchange="document.getElementById('setModel').value=this.value"></select>
-        <input type="text" id="setModel" placeholder="Or type any Syntax.rip model slug / local/<id>">
+        <input type="text" id="setModel" placeholder="Or type any model slug / local/<id>">
+      </div>
+      <div class="mini-form" style="gap:7px">
+        <strong style="font-size:12px">Custom OpenAI-Compatible Providers</strong>
+        <div id="customProvidersList" style="display:grid;gap:5px"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <input type="text" id="cpName" placeholder="Name (e.g. Together / LM Studio)">
+          <input type="text" id="cpModel" placeholder="Default model slug">
+        </div>
+        <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:6px">
+          <input type="text" id="cpUrl" placeholder="Base URL (e.g. https://api.together.xyz/v1)">
+          <input type="text" id="cpKey" placeholder="API Key (optional for local)">
+        </div>
+        <button type="button" onclick="addCustomProvider()">Add Custom OpenAI-Compatible Provider</button>
       </div>
       <div class="field">
         <label for="setMaxCtx">Max Model Context Window (tokens)</label>
@@ -1024,9 +1045,98 @@ function populateModelSelect(currentModel) {
   sel.value = currentModel || CLOUD_MODELS[0];
 }
 
+function populateProviderSelect(s) {
+  const sel = document.getElementById('setProvider');
+  if (!sel) return;
+  sel.innerHTML = '';
+  const builtins = [
+    ['syntax', 'Syntax.rip (Default Cached Router)'],
+    ['openrouter', 'OpenRouter API (openrouter.ai/api/v1)']
+  ];
+  for (const [val, lbl] of builtins) {
+    const opt = document.createElement('option');
+    opt.value = val; opt.textContent = lbl;
+    sel.appendChild(opt);
+  }
+  const customs = s.custom_providers || [];
+  for (const cp of customs) {
+    const opt = document.createElement('option');
+    opt.value = 'custom:' + cp.id;
+    opt.textContent = 'Custom: ' + cp.name + ' (' + cp.base_url + ')';
+    sel.appendChild(opt);
+  }
+  sel.value = s.active_provider || 'syntax';
+  renderCustomProvidersList(customs);
+  onProviderChange();
+}
+
+function onProviderChange() {
+  const val = document.getElementById('setProvider').value;
+  document.getElementById('openrouterKeyWrap').style.display = val === 'openrouter' ? 'grid' : 'none';
+  if (val.startsWith('custom:')) {
+    const id = val.slice('custom:'.length);
+    const found = (appState.settings.custom_providers || []).find(p => p.id === id);
+    if (found && found.default_model) {
+      document.getElementById('setModel').value = found.default_model;
+    }
+  }
+}
+
+function renderCustomProvidersList(list) {
+  const box = document.getElementById('customProvidersList');
+  if (!box) return;
+  if (!list.length) {
+    box.innerHTML = '<div style="font:11.5px var(--mono);color:var(--dim)">No custom OpenAI-compatible providers added yet.</div>';
+    return;
+  }
+  box.innerHTML = '';
+  for (const cp of list) {
+    const row = document.createElement('div');
+    row.className = 'quant-row';
+    row.innerHTML = `<div><strong>${esc(cp.name)}</strong><div style="font:11px var(--mono);color:var(--dim)">${esc(cp.base_url)}${cp.default_model ? ' · ' + esc(cp.default_model) : ''}</div></div>`;
+    const rm = document.createElement('button');
+    rm.className = 'btn-danger';
+    rm.style.padding = '4px 9px'; rm.style.fontSize = '11px';
+    rm.textContent = 'Remove';
+    rm.onclick = async () => {
+      const next = (appState.settings.custom_providers || []).filter(p => p.id !== cp.id);
+      const active = appState.settings.active_provider === ('custom:' + cp.id) ? 'syntax' : appState.settings.active_provider;
+      const updated = Object.assign({}, appState.settings, { custom_providers: next, active_provider: active });
+      await saveSettingsPayload(updated);
+      populateProviderSelect(updated);
+    };
+    row.appendChild(rm);
+    box.appendChild(row);
+  }
+}
+
+async function addCustomProvider() {
+  const name = document.getElementById('cpName').value.trim();
+  const base_url = document.getElementById('cpUrl').value.trim();
+  const api_key = document.getElementById('cpKey').value.trim();
+  const default_model = document.getElementById('cpModel').value.trim();
+  if (!name || !base_url) return;
+  const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('custom-' + Date.now());
+  const next = (appState.settings.custom_providers || []).filter(p => p.id !== id).concat([{ id, name, base_url, api_key, default_model }]);
+  const updated = Object.assign({}, appState.settings, {
+    custom_providers: next,
+    active_provider: 'custom:' + id,
+    model: default_model || appState.settings.model
+  });
+  document.getElementById('cpName').value = '';
+  document.getElementById('cpUrl').value = '';
+  document.getElementById('cpKey').value = '';
+  document.getElementById('cpModel').value = '';
+  await saveSettingsPayload(updated);
+  populateProviderSelect(updated);
+  if (default_model) document.getElementById('setModel').value = default_model;
+}
+
 function openSettings(tab) {
   const s = appState.settings || {};
+  populateProviderSelect(s);
   populateModelSelect(s.model);
+  document.getElementById('setOpenRouterKey').value = s.openrouter_api_key || '';
   document.getElementById('setModel').value = s.model || CLOUD_MODELS[0];
   document.getElementById('setMaxCtx').value = String(s.max_context_tokens || 128000);
   document.getElementById('setStartup').value = s.custom_startup_prompt || '';
@@ -1041,6 +1151,8 @@ function closeSettings() { document.getElementById('settingsModal').classList.re
 
 async function saveSettingsModal() {
   const s = Object.assign({}, appState.settings, {
+    active_provider: document.getElementById('setProvider').value || 'syntax',
+    openrouter_api_key: document.getElementById('setOpenRouterKey').value.trim(),
     model: document.getElementById('setModel').value.trim() || CLOUD_MODELS[0],
     max_context_tokens: Number(document.getElementById('setMaxCtx').value) || 128000,
     custom_startup_prompt: document.getElementById('setStartup').value,
