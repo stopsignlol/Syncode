@@ -374,6 +374,17 @@
     #app-sheet-tabs{flex-direction:row;overflow:auto;white-space:nowrap}
     .sheet-body{padding:16px}
   }
+  /* Compact, neutral UI; preserve the existing effort slider. */
+  .turn-error{margin:10px 0 16px;padding:12px 14px;border:1px solid #ef44444d;border-radius:12px;background:#ef44440a;max-width:100%;overflow-wrap:anywhere}
+  .turn-error .err-head{display:flex;align-items:center;gap:8px;color:#fca5a5;font-weight:600}
+  .turn-error pre{font:12px/1.6 var(--mono);white-space:pre-wrap;color:var(--text2);margin:8px 0 0;max-height:240px;overflow:auto}
+  .turn-error button{margin-left:auto}
+  .stat-icon{display:inline-flex;align-items:center;gap:4px;margin-right:12px}
+  .model-mark{width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line2);border-radius:5px;font-size:10px;font-weight:600;color:var(--text2);flex:none}
+  #app-sheet-tabs button{display:flex;align-items:center;gap:9px}
+  @keyframes workspace-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  main,body>aside:first-child{animation:workspace-enter .24s ease-out both}
+  @media(prefers-reduced-motion:reduce){main,body>aside:first-child{animation:none}}
 </style>
 </head>
 <body>
@@ -398,7 +409,7 @@
     </button>
     <button class="chat-item" onclick="openSheet('findings')">
       <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-      <span class="chat-title">Findings Board</span>
+      <span class="chat-title">Findings</span>
       <span class="chat-age" id="cnt-findings">0</span>
     </button>
     <button class="chat-item" onclick="openSheet('fixes')">
@@ -408,7 +419,7 @@
     </button>
     <button class="chat-item" onclick="openSheet('local')">
       <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      <span class="chat-title">Local Models (HF)</span>
+      <span class="chat-title">Models</span>
       <span class="chat-age" id="cnt-local">0</span>
     </button>
   </div>
@@ -511,7 +522,7 @@
                 <div class="slider-thumb"></div>
                 <input type="range" id="effort-range" min="0" max="5" step="1" value="1" oninput="setEffortIdx(Number(this.value))">
               </div>
-              <div class="eff-labels" id="eff-labels"><span>Light</span><span>Med</span><span>High</span><span>XHigh</span><span>Ultra</span><span>24/7</span></div>
+              <div class="eff-labels" id="eff-labels"><span>Light</span><span>Med</span><span>High</span><span>XHigh</span><span>Ultra</span><span>Persist</span></div>
             </div>
           </div>
 
@@ -525,8 +536,7 @@
                   <button id="perm-turbo" style="flex:1" onclick="setPermission('turbo')">Turbo Auto</button>
                 </div>
               </div>
-              <div class="pop-sec"><span>Max Context</span></div>
-              <div id="list-ctx"></div>
+              <div class="pop-sec"><button class="btn sm" onclick="closePops();openSheet(\'local\')">Model settings</button></div>
             </div>
           </div>
         </div>
@@ -601,7 +611,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 function fmtBytes(b){if(!b||b<=0)return'0 B';const u=['B','KB','MB','GB','TB'];let i=0,n=b;while(n>=1024&&i<u.length-1){n/=1024;i++;}return n.toFixed(i>=2?2:0)+' '+u[i];}
 
 const CLOUD_MODELS = [
-  ['~z-ai/glm-latest:free',       'GLM Latest / 5.4 (Free)', 'OpenRouter free · 1M ctx', 'openrouter'],
+  ['~z-ai/glm-latest:free',       'GLM Latest', 'OpenRouter free · 1M ctx', 'openrouter'],
   ['z-ai/glm-5.4',                'GLM 5.4',                 'Flagship 1M context',      'openrouter'],
   ['anthropic/claude-sonnet-4.6', 'Claude Sonnet 4.6',       'Fast coding & auditing',   ''],
   ['anthropic/claude-opus-4.6',   'Claude Opus 4.6',         'Deep reasoning & security',''],
@@ -622,7 +632,7 @@ const EFFORTS = [
   { id:'high',       label:'High',       desc:'Deep investigation · 32 rounds' },
   { id:'extra_high', label:'Extra High', desc:'Thorough audit · 52 rounds' },
   { id:'ultra',      label:'Ultra',      desc:'Max thinking · 80 rounds' },
-  { id:'persistent', label:'Persistent', desc:'24/7 autonomous multi-epoch until verified' },
+  { id:'persistent', label:'Persistent', desc:'Continues across bounded work epochs' },
 ];
 const CTX_TIERS = [[16000,'16K'],[32000,'32K'],[64000,'64K'],[128000,'128K'],[200000,'200K'],[512000,'512K'],[1000000,'1M']];
 const FINDING_STATUSES = [
@@ -635,9 +645,9 @@ const FINDING_STATUSES = [
 ];
 const SHEET_TABS = [
   ['general',   'General'],
-  ['providers', 'Providers & API'],
-  ['local',     'Local Models (HF)'],
-  ['findings',  'Findings Board'],
+  ['providers', 'Providers'],
+  ['local',     'Models'],
+  ['findings',  'Findings'],
   ['fixes',     'Fixes & Checkpoints'],
   ['memory',    'Memory (FTS5)'],
   ['skills',    'Skills & MCP'],
@@ -647,8 +657,34 @@ let mode = 'bugs', dockTab = 'findings', sheetTab = 'general', sending = false, 
 let findingKindFilter = 'all', findingStatusFilter = 'all';
 let hwCache = null, hfResults = [], hfFilesByRepo = {};
 let dismissedToasts = new Set(), announcedReady = new Set(), jobPoller = null;
+let clientErrors = [];
 let state = { settings:{}, findings:[], fixes:[], checkpoints:[], plan:[], metrics:[], chat_turns:[], memory:[], skills:[], plugins:[], local_models:[], local_jobs:[] };
 
+function modelLabel(id) {
+  const known = CLOUD_MODELS.find(m => m[0] === id);
+  const local = (state.local_models || []).find(m => m.id === id);
+  return known ? known[1] : local ? local.display_name : String(id || '').split('/').pop().replace(/:free$/i,'').replace(/[-_]/g,' ').replace(/\b(glm|gpt|qwen|deepseek|gemini|gemma|claude)\b/gi, s => /^(glm|gpt)$/i.test(s) ? s.toUpperCase() : s[0].toUpperCase()+s.slice(1));
+}
+function svgIcon(path) { return '<svg class="ic ic-sm" aria-hidden="true" viewBox="0 0 24 24">'+path+'</svg>'; }
+function settingsIcon(id) {
+  const shapes = {
+    general:'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>',
+    providers:'<path d="M6 3v6m12-6v6M4 9h16v3a8 8 0 0 1-8 8v2"/>',
+    local:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9zM9 1v3m6-3v3M9 20v3m6-3v3"/>',
+    findings:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    fixes:'<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M6 7v10m12 0v-5a5 5 0 0 0-5-5"/>',
+    memory:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+    skills:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'
+  }; return svgIcon(shapes[id] || shapes.general);
+}
+function rememberClientError(message) {
+  clientErrors.push({workspace:state.workspace, role:'assistant',content:String(message),meta:'error'});
+  renderStage();
+}
+async function responseData(res) {
+  const raw = await res.text();
+  try { return JSON.parse(raw); } catch { return {error:raw.slice(0,2000) || ('HTTP '+res.status)}; }
+}
 function fmtMd(text) {
   let cleaned = String(text || '').trim();
   const blocks = [];
@@ -699,11 +735,11 @@ function renderComposerPills() {
     $('status-dot').className = 'dot';
   }
   const model = s.model || CLOUD_MODELS[0][0];
-  const shortModel = model.split('/').pop();
+  const shortModel = modelLabel(model);
   const prov = s.active_provider || 'syntax';
-  const provTag = model.startsWith('local/') ? 'Local' : prov === 'openrouter' ? 'OR' : prov.startsWith('custom:') ? 'Custom' : '';
 
-  $('trig-model').innerHTML = `<img src="/assets/logo.png" style="width:14px;height:14px;object-fit:contain"><span>${esc(shortModel)}${provTag ? ' · ' + provTag : ''}</span><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>`;
+
+  $('trig-model').innerHTML = `<img src="/assets/logo.png" style="width:14px;height:14px;object-fit:contain"><span>${esc(shortModel)}</span><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>`;
 
   const wf = WORKFLOWS.find(w => w[0] === mode) || WORKFLOWS[0];
   $('crumbtitle').textContent = wf[1];
@@ -723,12 +759,12 @@ function renderComposerPills() {
 
   const perm = s.permission_mode === 'ask' ? 'Ask' : 'Turbo';
   const ctxK = Math.round((s.max_context_tokens || 128000) / 1000) + 'K';
-  $('trig-ctx').innerHTML = `<span>${ctxK} · ${perm}</span><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>`;
+  $('trig-ctx').innerHTML = `<span>${perm}</span><svg class="ic ic-sm" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>`;
   $('perm-ask').setAttribute('aria-pressed', String(s.permission_mode === 'ask'));
   $('perm-turbo').setAttribute('aria-pressed', String(s.permission_mode !== 'ask'));
 
   // Populate pop-model
-  $('pop-prov-label').textContent = 'Provider: ' + prov;
+  $('pop-prov-label').textContent = 'Models';
   const lm = $('list-models');
   lm.innerHTML = '';
   for (const [slug, name, sub, suggestedProv] of CLOUD_MODELS) {
@@ -780,17 +816,7 @@ function renderComposerPills() {
     lw.appendChild(b);
   }
 
-  // Populate pop-ctx
-  const lc = $('list-ctx');
-  lc.innerHTML = '';
-  const curCtx = s.max_context_tokens || 128000;
-  for (const [val, lbl] of CTX_TIERS) {
-    const b = document.createElement('button');
-    b.className = 'pop-row' + (curCtx === val ? ' active' : '');
-    b.innerHTML = `<span>${lbl} tokens</span>${curCtx === val ? '<span class="chk">&#10003;</span>' : ''}`;
-    b.onclick = () => { closePops(); saveSettings({ max_context_tokens: val }); };
-    lc.appendChild(b);
-  }
+
 }
 
 function setEffortIdx(idx) {
@@ -803,7 +829,7 @@ function setPermission(p) {
 
 function renderStage() {
   const col = $('chat-col');
-  const turns = state.chat_turns || [];
+  const turns = (state.chat_turns || []).concat(clientErrors.filter(t => t.workspace === state.workspace));
   col.innerHTML = '';
   if (!turns.length) {
     col.innerHTML = `
@@ -826,6 +852,15 @@ function renderStage() {
       d.className = 'turn-user';
       d.textContent = t.content;
       col.appendChild(d);
+    } else if (t.meta === 'error') {
+      const wrap = document.createElement('div'); wrap.className = 'turn-error';
+      wrap.setAttribute('role','alert');
+      const head = document.createElement('div'); head.className = 'err-head';
+      head.textContent = 'Request failed';
+      const copy = document.createElement('button'); copy.className = 'btn sm'; copy.textContent = 'Copy details';
+      copy.onclick = async () => { try { await navigator.clipboard.writeText(t.content); } catch { showToast('Copy failed','Select the error text to copy it.','err'); } };
+      head.appendChild(copy); wrap.appendChild(head);
+      const detail = document.createElement('pre'); detail.textContent = t.content; wrap.appendChild(detail); col.appendChild(wrap);
     } else {
       const wrap = document.createElement('div');
       wrap.className = 'turn-ai';
@@ -895,7 +930,7 @@ function renderSheet() {
   for (const [id, label] of SHEET_TABS) {
     const b = document.createElement('button');
     b.className = 'tab' + (sheetTab === id ? ' active' : '');
-    b.textContent = label;
+    b.innerHTML = settingsIcon(id) + '<span>'+esc(label)+'</span>';
     b.onclick = () => { sheetTab = id; renderSheet(); if (id === 'local' && !hwCache) scanHardware(); };
     nav.appendChild(b);
   }
@@ -1096,9 +1131,10 @@ function addCustomProvider(){
 function renderSheetLocal(body) {
   body.innerHTML = `
     <div class="page-head">
-      <h2>Local Models (Hugging Face Auto-Setup)</h2>
+      <h2>Models</h2>
       <button class="btn sm" onclick="scanHardware()">Rescan Hardware</button>
     </div>
+    <div class="card"><h3>Model context</h3><div class="setting-row"><div><b>Maximum context</b><span>Upper bound for the selected model; provider limits still apply.</span></div><select class="inp" style="width:auto" onchange="saveSettings({max_context_tokens:Number(this.value)})">${CTX_TIERS.map(([v,l])=>'<option value="'+v+'" '+(v===(state.settings.max_context_tokens||128000)?'selected':'')+'>'+l+'</option>').join('')}</select></div></div>
     <div class="grid2" id="hw-grid"></div>
     <div id="sheet-jobs-wrap"></div>
     <div class="card">
@@ -1187,7 +1223,7 @@ function paintHfResults() {
   for (const m of hfResults) {
     const wrap = document.createElement('div'); wrap.className = 'card'; wrap.style.background = 'var(--bg)';
     const fid = 'hf_f_' + m.repo_id.replace(/[^a-zA-Z0-9]/g,'_');
-    wrap.innerHTML = `<div class="row" style="justify-content:space-between"><div><strong>${esc(m.repo_id)}</strong> ${m.has_gguf_tag ? '<span class="tag blue">GGUF</span>' : ''}<div class="hint">${(m.downloads||0).toLocaleString()} downloads · ${(m.likes||0).toLocaleString()} likes</div></div><button class="btn sm" onclick="inspectHfRepo('${esc(m.repo_id)}','${fid}')">Check Quants &amp; Fit</button></div><div id="${fid}"></div>`;
+    wrap.innerHTML = `<div class="row" style="justify-content:space-between"><div><strong>${esc(m.repo_id)}</strong> ${m.has_gguf_tag ? '<span class="tag blue">GGUF</span>' : ''}<div class="hint"><span class="stat-icon" title="Downloads">${svgIcon('<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>')}${(m.downloads||0).toLocaleString()}</span><span class="stat-icon" title="Likes">${svgIcon('<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/>')}${(m.likes||0).toLocaleString()}</span></div></div><button class="btn sm" onclick="inspectHfRepo('${esc(m.repo_id)}','${fid}')">Check Quants &amp; Fit</button></div><div id="${fid}"></div>`;
     box.appendChild(wrap);
     if (hfFilesByRepo[m.repo_id]) paintRepoFiles(fid, hfFilesByRepo[m.repo_id]);
   }
@@ -1280,9 +1316,9 @@ function renderToasts() {
 }
 function showToast(title, msg, kind) {
   const el = document.createElement('div'); el.className = 'toast';
-  el.innerHTML = `<div class="toast-top"><strong>${esc(title)}</strong><span class="tag ${kind==='done'?'ok':'blue'}">OK</span></div><div class="toast-msg">${esc(msg)}</div>`;
+  el.innerHTML = `<div class="toast-top"><strong>${esc(title)}</strong><span class="tag ${kind==='err'?'err':kind==='done'?'ok':'blue'}">${kind==='err'?'Error':kind==='done'?'OK':'Info'}</span></div><div class="toast-msg">${esc(msg)}</div>`;
   $('toast-dock').prepend(el);
-  setTimeout(() => el.remove(), 3800);
+  if (kind === 'err') { el.onclick = () => el.remove(); el.title = 'Click to dismiss'; } else setTimeout(() => el.remove(), 3800);
 }
 
 // Unified Findings Board (Bugs + Vulnerabilities + Full Status Pipeline)
@@ -1293,7 +1329,7 @@ function renderFindingsContent(container) {
   for (const f of all) counts[f.status] = (counts[f.status] || 0) + 1;
 
   const head = document.createElement('div'); head.className = 'page-head';
-  head.innerHTML = `<h2>Findings Board (${all.length})</h2><div class="choice-set">
+  head.innerHTML = `<h2>Findings (${all.length})</h2><div class="choice-set">
     <button aria-pressed="${findingKindFilter==='all'}" onclick="findingKindFilter='all';refreshViews()">All</button>
     <button aria-pressed="${findingKindFilter==='bug'}" onclick="findingKindFilter='bug';refreshViews()">Bugs (${all.filter(x=>x.kind==='bug').length})</button>
     <button aria-pressed="${findingKindFilter==='vulnerability'}" onclick="findingKindFilter='vulnerability';refreshViews()">Vulns (${all.filter(x=>x.kind==='vulnerability').length})</button>
@@ -1334,9 +1370,21 @@ function renderFindingsContent(container) {
       await fetch('/api/findings/' + encodeURIComponent(f.id) + '/status', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ status: sel.value }) });
       refresh();
     };
-    const rep = document.createElement('button'); rep.className = 'btn sm'; rep.textContent = 'Draft Report & Fix';
+    const rep = document.createElement('button'); rep.className = 'btn sm'; rep.textContent = 'View report';
     rep.onclick = () => openReport(f.id, f.title);
     foot.append(sel, rep);
+    for (const fx of (state.fixes || []).filter(x => x.finding_id === f.id)) {
+      const linked = document.createElement('div'); linked.className = 'row';
+      const info = document.createElement('span'); info.className = 'hint'; info.textContent = fx.branch_name + ' · ' + fx.status;
+      linked.appendChild(info);
+      if (fx.status === 'queued' || fx.status === 'merged') {
+        const action = document.createElement('button'); action.className = 'btn sm';
+        action.textContent = fx.status === 'queued' ? 'Merge fix' : 'Revert fix';
+        action.onclick = () => actFix(fx.id, fx.status === 'queued' ? 'merge' : 'revert');
+        linked.appendChild(action);
+      }
+      c.appendChild(linked);
+    }
     c.appendChild(foot);
     container.appendChild(c);
   }
@@ -1472,9 +1520,10 @@ async function sendApproval(approved) {
   $('status-dot').className = 'dot busy';
   try {
     const r = await fetch('/api/approve', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ approved }) });
-    const out = await r.json();
-    if (out.pending_approval) renderApproval(out.pending_approval);
-  } finally {
+    const out = await responseData(r);
+    if (!r.ok) { if (!out.recorded) rememberClientError(out.error || r.status); }
+    else if (out.pending_approval) renderApproval(out.pending_approval);
+  } catch (err) { rememberClientError(err); } finally {
     $('statustext').textContent = 'Ready';
     $('status-dot').className = 'dot';
     refresh();
@@ -1494,18 +1543,16 @@ async function submitPrompt() {
   renderStage();
   try {
     const res = await fetch('/api/chat', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ prompt, mode }) });
-    const out = await res.json();
+    const out = await responseData(res);
     if (!res.ok) {
-      state.chat_turns.push({ role:'assistant', content:'Error: ' + (out.error || res.status), meta:'error' });
-      renderStage();
+      if (!out.recorded) rememberClientError(out.error || res.status);
     } else if (out.pending_approval) {
       renderApproval(out.pending_approval);
       $('statustext').textContent = 'Awaiting approval'; $('status-dot').className = 'dot ask';
       return;
     }
   } catch (err) {
-    state.chat_turns.push({ role:'assistant', content:'Request failed: ' + err, meta:'error' });
-    renderStage();
+    rememberClientError(err);
   } finally {
     sending = false; $('send').disabled = false;
     if (!$('approval-card').classList.contains('show')) { $('statustext').textContent = 'Ready'; $('status-dot').className = 'dot'; }
@@ -1519,8 +1566,16 @@ function refreshViews() {
 }
 
 async function refresh() {
-  const res = await fetch('/api/state');
-  state = await res.json();
+  try {
+    const res = await fetch('/api/state');
+    if (!res.ok) throw new Error('State request failed: HTTP '+res.status);
+    state = await res.json();
+  } catch (err) {
+    $('statustext').textContent = 'Disconnected';
+    $('status-dot').className = 'dot ask';
+    showToast('Workspace unavailable',String(err),'err');
+    return;
+  }
   const s = state.settings || {};
   if (s.active_provider === 'openrouter' && !state.has_openrouter_key && !$('approval-card').classList.contains('show')) {
     $('statustext').textContent = 'Add OR Key';
