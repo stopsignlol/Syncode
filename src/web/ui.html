@@ -385,6 +385,11 @@
   @keyframes workspace-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
   main,body>aside:first-child{animation:workspace-enter .24s ease-out both}
   @media(prefers-reduced-motion:reduce){main,body>aside:first-child{animation:none}}
+  body.native-frame .topbar{height:44px;cursor:default;padding-right:0}
+  .native-controls{display:flex;align-items:stretch;height:44px;margin-left:6px}
+  .native-controls button{border-radius:0;width:43px;height:44px;margin:0;padding:0}
+  .native-controls button:last-child:hover{background:#c42b1c;color:#fff}
+  .native-controls svg{width:12px;height:12px}
 </style>
 </head>
 <body>
@@ -685,6 +690,26 @@ async function responseData(res) {
   const raw = await res.text();
   try { return JSON.parse(raw); } catch { return {error:raw.slice(0,2000) || ('HTTP '+res.status)}; }
 }
+function installNativeFrame() {
+  if (!window.__syncodeNativeFrame || !window.ipc) return;
+  document.body.classList.add('native-frame');
+  const bar = document.querySelector('.topbar');
+  const controls = document.createElement('div'); controls.className = 'native-controls';
+  for (const [action,label,shape] of [
+    ['minimize','Minimize','<path d="M5 12h14"/>'],
+    ['maximize','Maximize or restore','<rect x="5" y="5" width="14" height="14"/>'],
+    ['close','Close','<path d="m6 6 12 12M18 6 6 18"/>']
+  ]) {
+    const b = document.createElement('button'); b.title=label; b.setAttribute('aria-label',label);
+    b.innerHTML=svgIcon(shape); b.onclick=()=>window.ipc.postMessage(action); controls.appendChild(b);
+  }
+  bar.querySelector('.top-right').appendChild(controls);
+  bar.addEventListener('mousedown', e=>{
+    if(e.button!==0 || e.target.closest('button,input,select,textarea,a')) return;
+    if(e.detail===2) window.ipc.postMessage('maximize'); else window.ipc.postMessage('drag');
+  });
+}
+installNativeFrame();
 function fmtMd(text) {
   let cleaned = String(text || '').trim();
   const blocks = [];
