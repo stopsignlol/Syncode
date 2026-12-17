@@ -19,7 +19,7 @@ impl Tool for RecordFindingTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "record_finding".into(),
-            description: "Record a verified bug or security vulnerability into the SynCode findings ledger. Rejects speculative claims without concrete location and reproducible proof.".into(),
+            description: "Record a candidate bug or security vulnerability for operator review. A proof string is a claim, not independent verification.".into(),
             parameters: json!({
                 "type": "object",
                 "properties": {
@@ -28,12 +28,7 @@ impl Tool for RecordFindingTool {
                     "title": { "type": "string" },
                     "location": { "type": "string", "description": "Exact file:line, endpoint, or binary offset" },
                     "summary": { "type": "string" },
-                    "proof": { "type": "string", "description": "Verbatim reproduction output, failing test, or request/response proof" },
-                    "status": {
-                        "type": "string",
-                        "enum": ["pending_verification", "verified", "fixed", "reported", "deployed", "dismissed"],
-                        "default": "verified"
-                    }
+                    "proof": { "type": "string", "description": "Verbatim reproduction output, failing test, or request/response proof" }
                 },
                 "required": ["kind", "severity", "title", "location", "summary", "proof"]
             }),
@@ -71,15 +66,7 @@ impl Tool for RecordFindingTool {
             let ts = Utc::now().timestamp_millis();
             let evidence_hash = short_sha256(format!("{location}\n{proof}").as_bytes());
             let id = format!("fnd_{}", short_sha256(format!("{ts}:{title}").as_bytes()));
-            let status_raw = args["status"].as_str().unwrap_or("verified").trim();
-            let status = if matches!(
-                status_raw,
-                "pending_verification" | "verified" | "fixed" | "reported" | "deployed" | "dismissed"
-            ) {
-                status_raw.to_string()
-            } else {
-                "verified".to_string()
-            };
+            let status = "pending_verification".to_string();
             let finding = Finding {
                 id: id.clone(),
                 kind: kind.to_string(),
@@ -104,7 +91,7 @@ impl Tool for RecordFindingTool {
             );
 
             Ok(format!(
-                "Recorded verified finding {id} ({severity} {kind}) at {location} [evidence:{evidence_hash}]. Use `draft_finding_report` with finding_id='{id}' to generate a submission-ready Markdown writeup."
+                "Recorded candidate finding {id} ({severity} {kind}) at {location} [evidence:{evidence_hash}]. Requires independent review before marking verified or reporting."
             ))
         })
     }
