@@ -525,7 +525,7 @@
                 <span class="slider-dot" style="left:calc(13px + (100% - 26px) * 0.8)"></span>
                 <span class="slider-dot" style="left:calc(100% - 13px)"></span>
                 <div class="slider-thumb"></div>
-                <input type="range" id="effort-range" min="0" max="5" step="1" value="1" oninput="setEffortIdx(Number(this.value))">
+                <input type="range" id="effort-range" min="0" max="5" step="1" value="1" onchange="setEffortIdx(Number(this.value))">
               </div>
               <div class="eff-labels" id="eff-labels"><span>Light</span><span>Med</span><span>High</span><span>XHigh</span><span>Ultra</span><span>Persist</span></div>
             </div>
@@ -1015,9 +1015,8 @@ function renderSheetGeneral(body) {
       </div>
     </div>`;
 }
-function saveGeneralForm(){
-  saveSettings({ custom_startup_prompt: $('sg-startup').value });
-  showToast('Saved', 'Workspace startup prompt updated and sealed.', 'done');
+async function saveGeneralForm(){
+  if (await saveSettings({ custom_startup_prompt: $('sg-startup').value })) showToast('Saved','Startup prompt updated.','done');
 }
 
 function renderSheetProviders(body) {
@@ -1065,7 +1064,9 @@ function renderSheetProviders(body) {
       <div id="or-results"><div class="hint">Click Browse OpenRouter to pick live models including <code>~z-ai/glm-latest:free</code>.</div></div>
     </div>
     <div class="card">
-      <h3>Custom OpenAI-Compatible Providers</h3>
+      <h3>Direct providers</h3>
+      <div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="fillDirectProvider('deepseek')">DeepSeek</button><button class="btn sm" onclick="fillDirectProvider('glm')">GLM / Z.ai</button></div>
+      <div class="hint" style="margin-bottom:12px">Select a provider to fill its endpoint, then enter your key and supported model ID.</div>
       <div id="sp-custom-list"></div>
       <div class="grid2" style="margin-top:12px">
         <input class="inp" id="cp-name" placeholder="Name (e.g. Together, Groq, LM Studio)">
@@ -1098,13 +1099,12 @@ function renderSheetProviders(body) {
     }
   }
 }
-function saveProviderForm(){
-  saveSettings({
+async function saveProviderForm(){
+  if (await saveSettings({
     active_provider: $('sp-prov').value,
     model: $('sp-model').value.trim() || CLOUD_MODELS[0][0],
     openrouter_api_key: $('sp-orkey').value.trim(),
-  });
-  showToast('Provider Updated', 'Active provider and model saved.', 'done');
+  })) showToast('Provider updated', 'Provider and model saved.', 'done');
 }
 function quickUseOpenRouterFree(){
   $('sp-prov').value = 'openrouter';
@@ -1143,6 +1143,10 @@ async function switchWorkspace(){
   if (!r.ok) { showToast('Workspace Error', d.error || 'Invalid directory', 'err'); return; }
   showToast('Workspace Switched', d.workspace, 'done');
   refresh();
+}
+function fillDirectProvider(id){
+  const preset = id === 'deepseek' ? ['DeepSeek','https://api.deepseek.com'] : ['GLM / Z.ai','https://api.z.ai/api/paas/v4'];
+  $('cp-name').value=preset[0]; $('cp-url').value=preset[1]; $('cp-model').value=''; $('cp-key').focus();
 }
 function addCustomProvider(){
   const name = $('cp-name').value.trim(), base_url = $('cp-url').value.trim();
@@ -1513,7 +1517,14 @@ function renderSheetSkills(body) {
 async function addSkill(){ const name=$('sk-name').value.trim(), body=$('sk-body').value.trim(); if(!name||!body)return; await fetch('/api/skills',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,body})}); refresh(); }
 async function addPlugin(){ const name=$('mcp-name').value.trim(), command=$('mcp-cmd').value.trim(), args=$('mcp-args').value.trim().split(/\s+/).filter(Boolean); if(!name||!command)return; await fetch('/api/plugins',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,command,args,enabled:true})}); refresh(); }
 
-async function actFix(id, action){ await fetch('/api/fixes/'+encodeURIComponent(id)+'/'+action,{method:'POST'}); refresh(); }
+async function actFix(id, action){
+  try {
+    const res = await fetch('/api/fixes/'+encodeURIComponent(id)+'/'+action,{method:'POST'});
+    const out = await responseData(res);
+    if(!res.ok) throw new Error(out.error || ('HTTP '+res.status));
+    await refresh();
+  } catch(err){ showToast('Git action failed',String(err),'err'); }
+}
 async function openReport(id, title){ const r = await fetch('/api/findings/'+encodeURIComponent(id)+'/report'); const d = await r.json(); viewerText = d.markdown||d.error||''; $('viewer-title').textContent='Report: '+title; $('viewer-pre').textContent=viewerText; $('viewer-dlg').showModal(); }
 async function openCpDiff(id){ const r = await fetch('/api/checkpoints/'+encodeURIComponent(id)+'/diff'); const d = await r.json(); viewerText = d.diff||d.error||''; $('viewer-title').textContent='Checkpoint Diff: '+id; $('viewer-pre').textContent=viewerText; $('viewer-dlg').showModal(); }
 async function copyViewer(){ try{ await navigator.clipboard.writeText(viewerText); showToast('Copied','Markdown copied to clipboard.','done'); }catch{} }
@@ -1529,10 +1540,19 @@ async function runSideQ(){
   } finally { $('sideq-go').disabled = false; }
 }
 
-async function saveSettings(patch) {
-  const merged = Object.assign({}, state.settings, patch);
-  await fetch('/api/settings', { method:'PUT', headers:{'content-type':'application/json'}, body:JSON.stringify(merged) });
-  await refresh();
+let settingsQueue = Promise.resolve();
+function saveSettings(patch) {
+  const task = settingsQueue.then(async () => {
+    const merged = Object.assign({}, state.settings, patch);
+    const res = await fetch('/api/settings', { method:'PUT', headers:{'content-type':'application/json'}, body:JSON.stringify(merged) });
+    const out = await responseData(res);
+    if (!res.ok) throw new Error(out.error || ('HTTP '+res.status));
+    state.settings = out.settings || merged;
+    await refresh();
+    return true;
+  }).catch(err => { showToast('Settings not saved',String(err),'err'); return false; });
+  settingsQueue = task;
+  return task;
 }
 async function resetSession() {
   await fetch('/api/session/reset', { method:'POST' });
