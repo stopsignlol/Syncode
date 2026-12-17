@@ -1,69 +1,99 @@
-# SynCode
+<div align="center">
+  <img src="assets/logo.png" alt="SynCode" width="100" />
+  <h1>SynCode</h1>
+  <p><strong>One workspace for deep technical work.</strong></p>
+  <p>Open-source Rust agent harness for coding, debugging, authorized security review, binary inspection, research and local AI.</p>
+  <p>
+    <a href="https://syntax.rip">Syntax</a> ·
+    <a href="#quick-start">Quick start</a> ·
+    <a href="#architecture">Architecture</a> ·
+    <a href="docs/reliability-roadmap.md">Roadmap</a>
+  </p>
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-2024-222222?logo=rust&logoColor=white" />
+  <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-222222" />
+  <img alt="Status: beta" src="https://img.shields.io/badge/Status-Beta-8342ff" />
+</div>
 
-**Lightweight, open-source Rust agent harness for deep bug fixing, authorized security auditing, reverse engineering, defensive triage, local Hugging Face GGUF models, and isolated Git fix queues.**
+---
 
-Built as the local companion to [syntax.rip](https://syntax.rip).
+## Built for real work
 
-## Highlights & Architecture
+SynCode is the local companion to Syntax. It combines a native desktop workspace, a CLI, model routing, local GGUF model management, a findings board and Git-based remediation.
 
-SynCode synthesizes the strongest systems ideas from **Codex CLI**, **Claude Code**, **T3 Code**, **MiniMax Code**, **Google Harness²**, **Decepticon**, **Hermes Agent**, **Artex**, and **Swift (V1 & V2)** into one fast, zero-bloat Rust binary:
+| Capability | What it does |
+| --- | --- |
+| Agent runtime | Coding, debugging, research and authorized review workflows |
+| Findings | Candidate bugs and vulnerabilities, operator review, report drafts |
+| Git | Queued fix branches, diffs, merge and rewind controls |
+| Models | Syntax, OpenRouter, OpenAI-compatible endpoints and local GGUF |
+| Context | Deterministic system prefix, bounded history and cache telemetry |
+| Extensions | Skills, MCP, hooks and optional subagents |
 
-- **Byte-Identical Prefix Caching (`src/provider/cache.rs`):** Mode prompt, auto-discovered `SYNTAX.md` / `AGENTS.md` / `CLAUDE.md`, custom startup prompt, active skills, initial FTS5 memory digest, pinned scope, workspace map, and tool contracts (with deferred MCP indexing) seal into a deterministic SHA-256 prefix with zero volatile timestamps.
-- **MiniMax-Style Context Diet & JS Parallel Batching (`src/engine/compaction.rs`, `src/engine/parallel_js.rs`):**
-  - Strips bulky tool-call input arguments immediately upon recording into model history so only compact outputs occupy prompt budget.
-  - Full UI chat transcripts stay in SQLite (`chat_turns`), while the LLM sees a bounded rolling window with automatic epoch compaction.
-  - Concurrent read-only inspections via JavaScript syntax (`await Promise.all([read_file_range(...), grep_search(...), route_audit(...)])`) powered by `tokio::task::JoinSet`.
-- **Multi-File Atomic `apply_patch` & Sampled Symbol Outlines (`src/tools/patch.rs`, `src/tools/fs.rs`):** Codex-style multi-hunk atomic patches + Swift-style sampled declaration maps with SHA-256 digests on large file reads.
-- **Unified Bugs + Vulnerabilities Findings Board & Auto Report Drafts (`src/tools/findings.rs`, `src/reports/`):** Track both software bugs and security vulnerabilities across lifecycle statuses (`Pending Verification`, `Verified`, `Fixed`, `Reported`, `Deployed`, `Dismissed`) with exact FIRST.org **CVSS 3.1** scoring, **CVSS 4.0** validation, isolated `syntax-rip/fix-*` branches, and 1-click Markdown PoC + remediation report drafting.
-- **Authorized Security & Advisory Suite (`src/tools/security.rs`):** `scope_check`, `http_security_headers`, `jwt_inspect`, `secret_scan` (auto-redacted), `route_audit`, `js_bundle_inspect`, `osv_audit` (Cargo/npm/PyPI/Go lockfile CVE checks), **`cve_cwe_lookup`** (instant offline CWE encyclopedia + live OSV/MITRE CVE lookup), `cvss_score`, and pure-Rust ELF/PE/Mach-O `binary_inspect` & `binary_disasm`.
-- **Togglable Isolated Subagents, Finding Retester & Side Questions (`src/engine/mod.rs`):** Toggle `spawn_subagent` and `retest_finding` on/off in Settings; ask cache-preserving Side Questions (`POST /api/side-question`) without polluting main chat history.
-- **Deterministic Hooks & Per-Turn Rewind Checkpoints (`src/engine/hooks.rs`, `src/git/checkpoints.rs`):** `.syncode/hooks.json` `PreToolUse`/`PostToolUse` rules + automatic per-turn file snapshots with diff viewer and 1-click rewind.
-- **6 Effort Modes + Ask/Turbo Permissions + Passive FTS5 Memory (`src/config.rs`, `src/engine/memory.rs`):** `light`, `medium`, `high`, `extra_high`, `ultra`, and `persistent` (24/7 autonomous multi-epoch), `ask` vs. `turbo` tool permissions, and SQLite FTS5 BM25 memory + `crystallize_skill`.
-- **Multi-Provider Support (`src/provider/`):** Use **Syntax.rip** (default cached balance), **OpenRouter API** (`OPENROUTER_API_KEY` or saved in Settings), any **Custom OpenAI-Compatible API** (Together, Groq, vLLM, LM Studio, self-hosted endpoints), or **1-Click Local Hugging Face GGUF Models** (`src/local_models/`): scans host GPU/VRAM, CPU, RAM, and disk; rates quantizations (`Fits GPU`, `Hybrid GPU + RAM`, `CPU / RAM Only`, `Too Large`); streams downloads with live progress bars and persistent background toast notifications; and auto-provisions `llama-server` / Ollama.
-- **Local PC Remote Control via `syntax.rip` (`syncode connect`):** Pair your local PC to your `syntax.rip` account/subscription so you can control your own machine, local repos, and local GPU models straight from `https://syntax.rip/app/` alongside hosted cloud workspaces.
+**Beta:** these capabilities are under active development. Do not assume that a model-generated finding is verified, that provider caching is guaranteed, or that a local model will run on every machine. See the [reliability roadmap](docs/reliability-roadmap.md) for acceptance gates.
 
-## Quick Start (v1.0 Beta)
+## Quick start
 
-Build both the native desktop app (`SynCode`) and CLI (`syncode`):
+Install the Rust stable toolchain with support for edition 2024. On Windows, install the MSVC C++ build tools and WebView2 Runtime.
 
-```bash
-cargo build --release --bins
+```powershell
+git clone https://github.com/stopsignlol/Syncode.git
+cd Syncode
+cargo build --release --locked --bins
+.\target\release\syncode-desktop.exe
 ```
 
-- **Desktop App:** Launch `target/release/syncode-desktop.exe` (or `SynCode.exe` if copied out — zero console popup, instant native dark WebView2 window).
-- **CLI / Server:** `./target/release/syncode doctor`, `./target/release/syncode serve --port 8787 --open`, or `./target/release/syncode models scan`.
-- **OpenRouter Free / GLM 5.4 Trial:** Open **Settings -> Providers & API**, choose **OpenRouter API**, paste your `sk-or-v1-...` key (or set `OPENROUTER_API_KEY`), and click **1-Click GLM Latest (Free)** (`~z-ai/glm-latest:free`) or `z-ai/glm-5.4`.
+For the CLI:
 
-```bash
-export SYNTAX_API_KEY="sk-syn_..."
-
-# Launch the Trace-styled local dark Web Workspace (includes Local HF Models + Findings Board)
-syncode serve --port 8787
-
-# Interactive CLI session
-syncode chat --mode bugs --effort high --permission ask
-
-# Autonomous persistent audit
-syncode audit --mode security --effort persistent --permission turbo --allow-hosts "api.example.com" "Audit routes and auth boundaries"
-
-# Inspect findings, reports, checkpoints, memory, skills, MCP plugins, and local models
+```text
+syncode doctor
+syncode serve --port 8787 --open
+syncode chat --mode general --effort high --permission ask
 syncode findings
-syncode report fnd_...
-syncode fixes list
-syncode checkpoints list
-syncode memory
-syncode skills
-syncode plugins list
-syncode models search "qwen3 coder"
+syncode models scan
 ```
 
-## Verification
+Open **Settings → Providers** to configure your provider. Use **Models** to configure context limits or browse compatible Hugging Face GGUF models. Provider access and model availability vary; use a supported model ID from the provider.
 
-```bash
-cargo clippy --all-targets -- -D warnings
-cargo test
+## Architecture
+
+```text
+Desktop WebView / CLI
+         |
+   Local Axum API
+         |
+     Agent runtime
+      /    |    \
+ Models  Tools  Workspace
+           |        |
+       Skills/MCP  SQLite + artifacts + Git
 ```
+
+| Directory | Responsibility |
+| --- | --- |
+| `src/engine/` | Execution loop, compaction, memory and hooks |
+| `src/provider/` | Model adapters and prompt-prefix serialization |
+| `src/web/` | Local web API and desktop interface |
+| `src/local_models/` | Hardware discovery, downloads and runtime setup |
+| `src/tools/` | Tool implementations |
+| `src/git/` | Fix queues and checkpoints |
+
+## Development
+
+```text
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked --all-targets
+cargo build --locked --release --bins
+```
+
+Report reproducible bugs with the SynCode version, OS, model/provider, sanitized error details and exact reproduction steps. Never include API keys, private source or sensitive findings in public issues.
+
+SynCode is intended for authorized work. Review generated code and findings, keep testing within permission boundaries, and isolate untrusted files.
 
 ## License
 
-MIT — audit every line before running it on your machine.
+MIT. See [LICENSE](LICENSE).
+
+<div align="center">
+  <sub>Built for deep technical work. All of it.</sub>
+</div>
