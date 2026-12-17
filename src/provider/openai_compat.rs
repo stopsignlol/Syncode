@@ -1,4 +1,5 @@
 use reqwest::Client;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::error::{Result, SynCodeError};
@@ -7,6 +8,91 @@ use crate::provider::{
 };
 
 pub const OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenRouterModelInfo {
+    pub id: String,
+    pub name: String,
+    pub context_length: u64,
+    pub is_free: bool,
+}
+
+/// Normalizes a model slug (for example, turning pasted web URLs like
+/// `https://openrouter.ai/~z-ai/glm-latest:free` into `~z-ai/glm-latest:free`).
+pub fn normalize_model_slug(raw: &str) -> String {
+    let trimmed = raw.trim();
+    for prefix in [
+        "https://openrouter.ai/models/",
+        "http://openrouter.ai/models/",
+        "https://openrouter.ai/",
+        "http://openrouter.ai/",
+    ] {
+        if let Some(rest) = trimmed.strip_prefix(prefix) {
+            return rest.trim_matches('/').to_string();
+        }
+    }
+    trimmed.to_string()
+}
+
+/// Maps SynCode's 6 effort tiers cleanly onto provider-accepted `reasoning_effort` strings.
+/// In particular, Z.ai GLM models on OpenRouter accept `low`, `high`, `max` (not `medium` or `xhigh`).
+fn map_reasoning_effort(raw: &str, model: &str) -> String {
+    let lower_model = model.to_ascii_lowercase();
+    if lower_model.contains("glm") {
+        return match raw {
+            "low" => "low".into(),
+            "medium" | "high" | "xhigh" => "high".into(),
+            "max" => "max".into(),
+            _ => "high".into(),
+        };
+    }
+    raw.to_string()
+}
+
+/// Queries OpenRouter's public `/api/v1/models` catalog for live UI discovery.
+pub async fn search_openrouter_models(query: &str, limit: usize) -> Result<Vec<OpenRouterModelInfo>> {
+    let client = Client::builder()
+        .user_agent(concat!("SynCode/", env!("CARGO_PKG_VERSION")))
+        .timeout(std::time::Duration::from_secs(12))
+        .build()?;
+    let val: Value = client
+        .get("https://openrouter.ai/api/v1/models")
+        .send()
+        .await?
+        .json()
+        .await?;
+    let q = query.trim().to_ascii_lowercase();
+    let arr = val["data"].as_array().cloned().unwrap_or_default();
+    let mut out = Vec::new();
+    for item in arr {
+        let id = item["id"].as_str().unwrap_or("").to_string();
+        let name = item["name"].as_str().unwrap_or(&id).to_string();
+        if id.is_empty() {
+            continue;
+        }
+        if !q.is_empty()
+            && !id.to_ascii_lowercase().contains(&q)
+            && !name.to_ascii_lowercase().contains(&q)
+        {
+            continue;
+        }
+        let prompt_price = item["pricing"]["prompt"].as_str().unwrap_or("1");
+        let is_free = prompt_price == "0" || id.ends_with(":free");
+        let context_length = item["context_length"].as_u64().unwrap_or(0);
+        out.push(OpenRouterModelInfo {
+            id,
+            name,
+            context_length,
+            is_free,
+        });
+        if out.len() >= limit {
+            break;
+        }
+    }
+    // Sort free/newest-matching items cleanly first
+    out.sort_by_key(|m| (!m.is_free, m.id.clone()));
+    Ok(out)
+}
 
 /// OpenAI-compatible HTTP provider supporting OpenRouter API and any user-configured
 /// custom OpenAI-compatible endpoint (Together, Fireworks, Groq, vLLM, LM Studio, etc.).
@@ -21,7 +107,7 @@ impl OpenAiCompatProvider {
     pub fn openrouter(api_key: String) -> Result<Self> {
         if api_key.trim().is_empty() {
             return Err(SynCodeError::Config(
-                "missing OpenRouter API key (set OPENROUTER_API_KEY or save it in Settings)"
+                "missing OpenRouter API key (open Settings -> Providers & API to paste sk-or-..., or set OPENROUTER_API_KEY)"
                     .into(),
             ));
         }
@@ -64,6 +150,22 @@ impl OpenAiCompatProvider {
     pub fn endpoint(&self) -> &str {
         &self.endpoint
     }
+
+    async fn send_once(&self, body: &Value) -> Result<(u16, String)> {
+        let mut req = self.client.post(&self.endpoint).json(body);
+        if let Some(key) = &self.api_key {
+            req = req.bearer_auth(key);
+        }
+        if self.is_openrouter {
+            req = req
+                .header("HTTP-Referer", "https://syntax.rip")
+                .header("X-Title", "SynCode");
+        }
+        let resp = req.send().await?;
+        let status = resp.status().as_u16();
+        let raw = resp.text().await?;
+        Ok((status, raw))
+    }
 }
 
 impl LlmProvider for OpenAiCompatProvider {
@@ -72,8 +174,9 @@ impl LlmProvider for OpenAiCompatProvider {
         request: CompletionRequest,
     ) -> BoxFuture<'a, Result<CompletionResponse>> {
         Box::pin(async move {
+            let model = normalize_model_slug(&request.model);
             let mut body = json!({
-                "model": request.model,
+                "model": model,
                 "messages": request.messages,
                 "stream": false,
                 "max_tokens": request.max_tokens,
@@ -82,32 +185,33 @@ impl LlmProvider for OpenAiCompatProvider {
             if !request.tools.is_empty() {
                 body["tools"] = Value::Array(request.tools);
             }
-            if let Some(effort) = request.reasoning_effort {
-                body["reasoning_effort"] = Value::String(effort);
+            if let Some(effort) = &request.reasoning_effort {
+                body["reasoning_effort"] = Value::String(map_reasoning_effort(effort, &model));
             }
 
-            let mut req = self.client.post(&self.endpoint).json(&body);
-            if let Some(key) = &self.api_key {
-                req = req.bearer_auth(key);
-            }
-            if self.is_openrouter {
-                req = req
-                    .header("HTTP-Referer", "https://syntax.rip")
-                    .header("X-Title", "SynCode");
+            let (mut status, mut raw) = self.send_once(&body).await?;
+
+            // If an OpenRouter or custom upstream rejects `reasoning_effort`, retry once cleanly without it.
+            if status == 400
+                && body.get("reasoning_effort").is_some()
+                && raw.to_ascii_lowercase().contains("reasoning")
+                && let Some(obj) = body.as_object_mut()
+            {
+                obj.remove("reasoning_effort");
+                (status, raw) = self.send_once(&body).await?;
             }
 
-            let resp = req.send().await?;
-            let status = resp.status();
-            let raw = resp.text().await?;
-            if !status.is_success() {
+            if !(200..300).contains(&status) {
                 let message = serde_json::from_str::<Value>(&raw)
                     .ok()
-                    .and_then(|v| v["error"]["message"].as_str().map(ToString::to_string))
+                    .and_then(|v| {
+                        v["error"]["metadata"]["raw"]
+                            .as_str()
+                            .or_else(|| v["error"]["message"].as_str())
+                            .map(ToString::to_string)
+                    })
                     .unwrap_or_else(|| raw.chars().take(280).collect());
-                return Err(SynCodeError::ProviderHttp {
-                    status: status.as_u16(),
-                    message,
-                });
+                return Err(SynCodeError::ProviderHttp { status, message });
             }
 
             let parsed: Value = serde_json::from_str(&raw)?;
@@ -118,7 +222,7 @@ impl LlmProvider for OpenAiCompatProvider {
                     SynCodeError::Provider("empty choices array from OpenAI-compatible API".into())
                 })?;
             let msg = &choice["message"];
-            let content = msg["content"].as_str().unwrap_or_default().to_string();
+            let mut content = msg["content"].as_str().unwrap_or_default().to_string();
 
             let mut tool_calls = Vec::new();
             if let Some(arr) = msg["tool_calls"].as_array() {
@@ -147,6 +251,18 @@ impl LlmProvider for OpenAiCompatProvider {
                         arguments,
                     });
                 }
+            }
+
+            // If a reasoning-first model emitted no tool calls and left `content` blank
+            // while filling `reasoning` / `reasoning_content`, surface it cleanly instead of empty reply.
+            if content.trim().is_empty()
+                && tool_calls.is_empty()
+                && let Some(r) = msg["reasoning"]
+                    .as_str()
+                    .or_else(|| msg["reasoning_content"].as_str())
+                && !r.trim().is_empty()
+            {
+                content = r.trim().to_string();
             }
 
             let usage_obj = &parsed["usage"];

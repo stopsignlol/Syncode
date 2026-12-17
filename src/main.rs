@@ -112,6 +112,9 @@ enum Commands {
     Serve {
         #[arg(long, default_value_t = 8787)]
         port: u16,
+        /// Open the default browser automatically after binding
+        #[arg(long, default_value_t = false)]
+        open: bool,
     },
     /// Connect this local machine directly to the syntax.rip/app/ Web Chat
     Connect {
@@ -569,8 +572,18 @@ async fn run() -> Result<()> {
             }
             Ok(())
         }
-        Commands::Serve { port } => {
+        Commands::Serve { port, open } => {
             let cfg = build_config(&cli, None, None)?;
+            if *open {
+                let url = format!("http://127.0.0.1:{port}/");
+                if cfg!(windows) {
+                    let _ = Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+                } else if cfg!(target_os = "macos") {
+                    let _ = Command::new("open").arg(&url).spawn();
+                } else {
+                    let _ = Command::new("xdg-open").arg(&url).spawn();
+                }
+            }
             serve_local_ui(cfg, *port).await
         }
         Commands::Connect { url, token } => {

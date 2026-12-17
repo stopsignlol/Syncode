@@ -842,7 +842,16 @@ async fn subagent_retest_finding_and_side_question_preserve_main_context() {
 #[test]
 fn openrouter_and_custom_openai_compatible_providers_validate_and_persist() {
     use syncode::config::CustomProviderConfig;
-    use syncode::provider::openai_compat::OpenAiCompatProvider;
+    use syncode::provider::openai_compat::{OpenAiCompatProvider, normalize_model_slug};
+
+    assert_eq!(
+        normalize_model_slug("https://openrouter.ai/~z-ai/glm-latest:free"),
+        "~z-ai/glm-latest:free"
+    );
+    assert_eq!(
+        normalize_model_slug("  ~z-ai/glm-latest:free  "),
+        "~z-ai/glm-latest:free"
+    );
 
     assert!(OpenAiCompatProvider::openrouter("".into()).is_err());
     let or = OpenAiCompatProvider::openrouter("sk-or-v1-test".into()).unwrap();

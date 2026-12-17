@@ -389,7 +389,7 @@
     <span>New Conversation</span>
   </button>
 
-  <div class="sec-head"><span>Workspace</span><span id="ws-short">local</span></div>
+  <div class="sec-head"><span>Workspace</span><button class="ico-btn" onclick="switchWorkspace()" title="Switch workspace folder"><span id="ws-short" style="font:11px var(--mono);color:var(--dim)">local</span></button></div>
   <div class="chat-list" id="side-nav-list">
     <button class="chat-item active" id="snav-chat" onclick="closeDock()">
       <svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -601,12 +601,13 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 function fmtBytes(b){if(!b||b<=0)return'0 B';const u=['B','KB','MB','GB','TB'];let i=0,n=b;while(n>=1024&&i<u.length-1){n/=1024;i++;}return n.toFixed(i>=2?2:0)+' '+u[i];}
 
 const CLOUD_MODELS = [
-  ['anthropic/claude-sonnet-4.6', 'Claude Sonnet 4.6', 'Fast coding & auditing'],
-  ['anthropic/claude-opus-4.6',   'Claude Opus 4.6',   'Deep reasoning & security'],
-  ['deepseek/deepseek-v3.2',      'DeepSeek V3.2',     'High-value reasoning'],
-  ['z-ai/glm-5',                  'GLM-5',             'Long-context agentic'],
-  ['minimax/minimax-m2.5',        'MiniMax M2.5',      'Token-frugal coding'],
-  ['qwen/qwen3-coder',            'Qwen3 Coder',       'Fast code generation'],
+  ['~z-ai/glm-latest:free',       'GLM Latest / 5.4 (Free)', 'OpenRouter free · 1M ctx', 'openrouter'],
+  ['z-ai/glm-5.4',                'GLM 5.4',                 'Flagship 1M context',      'openrouter'],
+  ['anthropic/claude-sonnet-4.6', 'Claude Sonnet 4.6',       'Fast coding & auditing',   ''],
+  ['anthropic/claude-opus-4.6',   'Claude Opus 4.6',         'Deep reasoning & security',''],
+  ['deepseek/deepseek-v3.2',      'DeepSeek V3.2',           'High-value reasoning',     ''],
+  ['minimax/minimax-m2.5',        'MiniMax M2.5',            'Token-frugal coding',      ''],
+  ['qwen/qwen3-coder',            'Qwen3 Coder',             'Fast code generation',     ''],
 ];
 const WORKFLOWS = [
   ['bugs',     'Deep Bug Fixer',       'Logic bugs, races & isolated Git fix branches'],
@@ -687,6 +688,16 @@ $('msg').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey
 
 function renderComposerPills() {
   const s = state.settings || {};
+  if (s.active_provider === 'openrouter' && !state.has_openrouter_key && !$('approval-card').classList.contains('show')) {
+    $('statustext').textContent = 'Add OR Key';
+    $('status-dot').className = 'dot ask';
+  } else if (s.active_provider === 'syntax' && !state.has_syntax_key && !(s.model || '').startsWith('local/')) {
+    $('statustext').textContent = 'Setup Key';
+    $('status-dot').className = 'dot ask';
+  } else if (!sending) {
+    $('statustext').textContent = 'Ready';
+    $('status-dot').className = 'dot';
+  }
   const model = s.model || CLOUD_MODELS[0][0];
   const shortModel = model.split('/').pop();
   const prov = s.active_provider || 'syntax';
@@ -720,11 +731,22 @@ function renderComposerPills() {
   $('pop-prov-label').textContent = 'Provider: ' + prov;
   const lm = $('list-models');
   lm.innerHTML = '';
-  for (const [slug, name, sub] of CLOUD_MODELS) {
+  for (const [slug, name, sub, suggestedProv] of CLOUD_MODELS) {
     const b = document.createElement('button');
     b.className = 'pop-row' + (model === slug ? ' active' : '');
     b.innerHTML = `<div><div>${esc(name)}</div><span class="sub">${esc(sub)}</span></div>${model === slug ? '<span class="chk">&#10003;</span>' : ''}`;
-    b.onclick = () => { closePops(); saveSettings({ model: slug }); };
+    b.onclick = () => {
+      closePops();
+      const patch = { model: slug };
+      if (suggestedProv && (!s.active_provider || s.active_provider === 'syntax')) {
+        patch.active_provider = suggestedProv;
+      }
+      saveSettings(patch);
+      if (suggestedProv === 'openrouter' && !state.has_openrouter_key) {
+        openSheet('providers');
+        showToast('OpenRouter Key Needed', 'Paste your OpenRouter API key to run ' + slug, 'info');
+      }
+    };
     lm.appendChild(b);
   }
   const locals = state.local_models || [];
@@ -891,6 +913,16 @@ function renderSheet() {
 
 function renderSheetGeneral(body) {
   const s = state.settings || {};
+  if (s.active_provider === 'openrouter' && !state.has_openrouter_key && !$('approval-card').classList.contains('show')) {
+    $('statustext').textContent = 'Add OR Key';
+    $('status-dot').className = 'dot ask';
+  } else if (s.active_provider === 'syntax' && !state.has_syntax_key && !(s.model || '').startsWith('local/')) {
+    $('statustext').textContent = 'Setup Key';
+    $('status-dot').className = 'dot ask';
+  } else if (!sending) {
+    $('statustext').textContent = 'Ready';
+    $('status-dot').className = 'dot';
+  }
   body.innerHTML = `
     <div class="page-head"><h2>General Settings</h2><button class="btn primary sm" onclick="saveGeneralForm()">Save Changes</button></div>
     <div class="card">
@@ -930,6 +962,16 @@ function saveGeneralForm(){
 
 function renderSheetProviders(body) {
   const s = state.settings || {};
+  if (s.active_provider === 'openrouter' && !state.has_openrouter_key && !$('approval-card').classList.contains('show')) {
+    $('statustext').textContent = 'Add OR Key';
+    $('status-dot').className = 'dot ask';
+  } else if (s.active_provider === 'syntax' && !state.has_syntax_key && !(s.model || '').startsWith('local/')) {
+    $('statustext').textContent = 'Setup Key';
+    $('status-dot').className = 'dot ask';
+  } else if (!sending) {
+    $('statustext').textContent = 'Ready';
+    $('status-dot').className = 'dot';
+  }
   const prov = s.active_provider || 'syntax';
   const customs = s.custom_providers || [];
   const opts = [
@@ -944,12 +986,23 @@ function renderSheetProviders(body) {
       <h3>Active Provider &amp; Model</h3>
       <div class="grid2" style="margin-top:10px">
         <div><div class="hint" style="margin-bottom:5px">Provider</div><select class="inp" id="sp-prov">${opts}</select></div>
-        <div><div class="hint" style="margin-bottom:5px">Model Slug (or local/&lt;id&gt;)</div><input class="inp" id="sp-model" value="${esc(s.model || CLOUD_MODELS[0][0])}"></div>
+        <div><div class="hint" style="margin-bottom:5px">Model Slug (supports URLs like https://openrouter.ai/~z-ai/glm-latest:free)</div><input class="inp" id="sp-model" value="${esc(s.model || CLOUD_MODELS[0][0])}"></div>
       </div>
       <div style="margin-top:10px">
-        <div class="hint" style="margin-bottom:5px">OpenRouter API Key (optional — falls back to OPENROUTER_API_KEY env)</div>
+        <div class="hint" style="margin-bottom:5px">OpenRouter API Key (optional if OPENROUTER_API_KEY env is set)</div>
         <input class="inp" type="password" id="sp-orkey" value="${esc(s.openrouter_api_key || '')}" placeholder="sk-or-v1-...">
       </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn sm" onclick="quickUseOpenRouterFree()">1-Click GLM Latest (Free) on OpenRouter</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Search OpenRouter Models</h3>
+      <div class="row" style="margin-bottom:10px">
+        <input class="inp" id="or-q" style="flex:1" value="glm" placeholder="Search OpenRouter models (e.g. glm-latest:free, claude, deepseek)..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchOpenRouter();}">
+        <button class="btn sm" onclick="searchOpenRouter()" id="or-go">Browse OpenRouter</button>
+      </div>
+      <div id="or-results"><div class="hint">Click Browse OpenRouter to pick live models including <code>~z-ai/glm-latest:free</code>.</div></div>
     </div>
     <div class="card">
       <h3>Custom OpenAI-Compatible Providers</h3>
@@ -992,6 +1045,44 @@ function saveProviderForm(){
     openrouter_api_key: $('sp-orkey').value.trim(),
   });
   showToast('Provider Updated', 'Active provider and model saved.', 'done');
+}
+function quickUseOpenRouterFree(){
+  $('sp-prov').value = 'openrouter';
+  $('sp-model').value = '~z-ai/glm-latest:free';
+  saveProviderForm();
+}
+async function searchOpenRouter(){
+  const q = ($('or-q')?.value || '').trim();
+  const box = $('or-results'); if (!box) return;
+  $('or-go').disabled = true;
+  box.innerHTML = '<div class="hint">Fetching OpenRouter models…</div>';
+  try {
+    const r = await fetch('/api/openrouter/models?q=' + encodeURIComponent(q));
+    const d = await r.json();
+    const list = d.models || [];
+    if (!list.length) { box.innerHTML = '<div class="hint">No models matched "' + esc(q) + '".</div>'; return; }
+    box.innerHTML = '';
+    for (const m of list.slice(0, 14)) {
+      const row = document.createElement('div'); row.className = 'quant-row';
+      row.innerHTML = `<div><strong>${esc(m.name)}</strong> ${m.is_free ? '<span class="tag ok">FREE</span>' : ''} <span class="tag">${Math.round((m.context_length||0)/1024)}K</span><div class="hint">${esc(m.id)}</div></div>`;
+      const b = document.createElement('button'); b.className = 'btn primary sm'; b.textContent = 'Use';
+      b.onclick = () => {
+        $('sp-prov').value = 'openrouter';
+        $('sp-model').value = m.id;
+        saveProviderForm();
+      };
+      row.appendChild(b); box.appendChild(row);
+    }
+  } finally { $('or-go').disabled = false; }
+}
+async function switchWorkspace(){
+  const next = window.prompt('Switch SynCode workspace directory:', state.workspace || '');
+  if (!next || !next.trim()) return;
+  const r = await fetch('/api/workspace', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ path: next.trim() }) });
+  const d = await r.json();
+  if (!r.ok) { showToast('Workspace Error', d.error || 'Invalid directory', 'err'); return; }
+  showToast('Workspace Switched', d.workspace, 'done');
+  refresh();
 }
 function addCustomProvider(){
   const name = $('cp-name').value.trim(), base_url = $('cp-url').value.trim();
@@ -1431,6 +1522,16 @@ async function refresh() {
   const res = await fetch('/api/state');
   state = await res.json();
   const s = state.settings || {};
+  if (s.active_provider === 'openrouter' && !state.has_openrouter_key && !$('approval-card').classList.contains('show')) {
+    $('statustext').textContent = 'Add OR Key';
+    $('status-dot').className = 'dot ask';
+  } else if (s.active_provider === 'syntax' && !state.has_syntax_key && !(s.model || '').startsWith('local/')) {
+    $('statustext').textContent = 'Setup Key';
+    $('status-dot').className = 'dot ask';
+  } else if (!sending) {
+    $('statustext').textContent = 'Ready';
+    $('status-dot').className = 'dot';
+  }
 
   const wsParts = (state.workspace || 'local').split(/[\\/]/).filter(Boolean);
   $('ws-short').textContent = wsParts[wsParts.length - 1] || 'local';

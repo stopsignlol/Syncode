@@ -101,20 +101,30 @@ pub fn list_checkpoints(workspace: &Path, limit: usize) -> Vec<TurnCheckpoint> {
     let Ok(entries) = fs::read_dir(&dir) else {
         return Vec::new();
     };
-    let mut list = Vec::new();
-    for entry in entries.flatten() {
-        let p = entry.path();
-        if p.extension().and_then(|e| e.to_str()) != Some("json") {
-            continue;
-        }
+    // Filenames contain millisecond timestamps (`chk_<ts>_...json`), so sorting paths
+    // descending first avoids parsing old checkpoint payloads during `/api/state`.
+    let mut paths: Vec<std::path::PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
+        .collect();
+    paths.sort_by(|a, b| b.file_name().cmp(&a.file_name()));
+    paths.truncate(limit);
+
+    let mut list = Vec::with_capacity(paths.len());
+    for p in paths {
         if let Ok(raw) = fs::read_to_string(&p)
-            && let Ok(cp) = serde_json::from_str::<TurnCheckpoint>(&raw)
+            && let Ok(mut cp) = serde_json::from_str::<TurnCheckpoint>(&raw)
         {
+            // Strip bulky file bodies from list responses; View Diff & Rewind reload on demand.
+            for f in &mut cp.files {
+                f.before_content = None;
+                f.after_content = None;
+            }
             list.push(cp);
         }
     }
     list.sort_by_key(|a| std::cmp::Reverse(a.created_at));
-    list.truncate(limit);
     list
 }
 

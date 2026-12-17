@@ -1,5 +1,8 @@
 /target
 /.syncode
+/release
+*.exe
+*.pdb
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

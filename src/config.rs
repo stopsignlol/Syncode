@@ -323,7 +323,7 @@ impl SynCodeConfig {
             self.openrouter_api_key = Some(s.openrouter_api_key.clone());
         }
         self.custom_providers = s.custom_providers.clone();
-        self.model = s.model.clone();
+        self.model = crate::provider::openai_compat::normalize_model_slug(&s.model);
         self.effort = s.effort;
         self.permission_mode = s.permission_mode;
         self.max_rounds = s.effort.max_rounds_per_epoch();

@@ -1,0 +1,10 @@
+fn main() {
+    println!("cargo:rerun-if-changed=assets/icon.ico");
+    if std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default() == "windows" {
+        let mut res = winresource::WindowsResource::new();
+        res.set_icon("assets/icon.ico");
+        res.set("ProductName", "SynCode");
+        res.set("FileDescription", "SynCode v1.0 Beta — Autonomous AI Agent Harness");
+        res.compile().expect("failed to compile Windows icon resource");
+    }
+}

@@ -22,13 +22,17 @@ SynCode synthesizes the strongest systems ideas from **Codex CLI**, **Claude Cod
 - **Multi-Provider Support (`src/provider/`):** Use **Syntax.rip** (default cached balance), **OpenRouter API** (`OPENROUTER_API_KEY` or saved in Settings), any **Custom OpenAI-Compatible API** (Together, Groq, vLLM, LM Studio, self-hosted endpoints), or **1-Click Local Hugging Face GGUF Models** (`src/local_models/`): scans host GPU/VRAM, CPU, RAM, and disk; rates quantizations (`Fits GPU`, `Hybrid GPU + RAM`, `CPU / RAM Only`, `Too Large`); streams downloads with live progress bars and persistent background toast notifications; and auto-provisions `llama-server` / Ollama.
 - **Local PC Remote Control via `syntax.rip` (`syncode connect`):** Pair your local PC to your `syntax.rip` account/subscription so you can control your own machine, local repos, and local GPU models straight from `https://syntax.rip/app/` alongside hosted cloud workspaces.
 
-## Quick Start
+## Quick Start (v1.0 Beta)
+
+Build both the native desktop app (`SynCode`) and CLI (`syncode`):
 
 ```bash
-cargo build --release
-./target/release/syncode doctor
-./target/release/syncode models scan
+cargo build --release --bins
 ```
+
+- **Desktop App:** Launch `target/release/syncode-desktop.exe` (or `SynCode.exe` if copied out — zero console popup, instant native dark WebView2 window).
+- **CLI / Server:** `./target/release/syncode doctor`, `./target/release/syncode serve --port 8787 --open`, or `./target/release/syncode models scan`.
+- **OpenRouter Free / GLM 5.4 Trial:** Open **Settings -> Providers & API**, choose **OpenRouter API**, paste your `sk-or-v1-...` key (or set `OPENROUTER_API_KEY`), and click **1-Click GLM Latest (Free)** (`~z-ai/glm-latest:free`) or `z-ai/glm-5.4`.
 
 ```bash
 export SYNTAX_API_KEY="sk-syn_..."
