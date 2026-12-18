@@ -215,6 +215,10 @@ impl LlmProvider for OpenAiCompatProvider {
             }
 
             let parsed: Value = serde_json::from_str(&raw)?;
+            if let Some(error) = parsed.get("error").filter(|v| !v.is_null()) {
+                let message = error["message"].as_str().unwrap_or("Provider returned an error object");
+                return Err(SynCodeError::Provider(message.to_string()));
+            }
             let choice = parsed["choices"]
                 .as_array()
                 .and_then(|a| a.first())
@@ -222,7 +226,7 @@ impl LlmProvider for OpenAiCompatProvider {
                     SynCodeError::Provider("empty choices array from OpenAI-compatible API".into())
                 })?;
             let msg = &choice["message"];
-            let mut content = msg["content"].as_str().unwrap_or_default().to_string();
+            let content = msg["content"].as_str().unwrap_or_default().to_string();
 
             let mut tool_calls = Vec::new();
             if let Some(arr) = msg["tool_calls"].as_array() {
@@ -253,16 +257,11 @@ impl LlmProvider for OpenAiCompatProvider {
                 }
             }
 
-            // If a reasoning-first model emitted no tool calls and left `content` blank
-            // while filling `reasoning` / `reasoning_content`, surface it cleanly instead of empty reply.
-            if content.trim().is_empty()
-                && tool_calls.is_empty()
-                && let Some(r) = msg["reasoning"]
-                    .as_str()
-                    .or_else(|| msg["reasoning_content"].as_str())
-                && !r.trim().is_empty()
-            {
-                content = r.trim().to_string();
+            if content.trim().is_empty() && tool_calls.is_empty() {
+                let reason = choice["finish_reason"].as_str().unwrap_or("unknown");
+                return Err(SynCodeError::Provider(format!(
+                    "Model returned no answer or tool calls (finish_reason: {reason}). Check the model, upstream limits, and output budget."
+                )));
             }
 
             let usage_obj = &parsed["usage"];

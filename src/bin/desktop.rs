@@ -17,6 +17,7 @@ use syncode::web::{desktop_app_data_dir, load_last_workspace, save_last_workspac
 enum DesktopEvent {
     Navigate(String),
     Error(String),
+    WindowAction(String),
 }
 
 fn resolve_initial_workspace() -> PathBuf {
@@ -144,7 +145,8 @@ fn main() -> wry::Result<()> {
         .with_title("SynCode · v1.0 Beta")
         .with_inner_size(LogicalSize::new(1340.0, 860.0))
         .with_min_inner_size(LogicalSize::new(860.0, 600.0))
-        .with_theme(Some(Theme::Dark));
+        .with_theme(Some(Theme::Dark))
+        .with_decorations(!cfg!(target_os = "windows"));
     if let Some(icon) = load_window_icon() {
         wb = wb.with_window_icon(Some(icon));
     }
@@ -157,8 +159,21 @@ fn main() -> wry::Result<()> {
         .ok()
         .and_then(|r| r.ok());
 
+    let ipc_proxy = proxy.clone();
     let mut builder = WebViewBuilder::new_with_web_context(&mut web_context)
         .with_clipboard(true)
+        .with_initialization_script(if cfg!(target_os = "windows") {
+            "window.__syncodeNativeFrame = true;"
+        } else { "" })
+        .with_ipc_handler(move |request| {
+            // Window controls only. No filesystem, shell, network, or credential IPC.
+            if !cfg!(target_os = "windows") { return; }
+            let uri = request.uri();
+            if uri.scheme_str() != Some("http") || uri.host() != Some("127.0.0.1") { return; }
+            if matches!(request.body().as_str(), "drag" | "minimize" | "maximize" | "close") {
+                let _ = ipc_proxy.send_event(DesktopEvent::WindowAction(request.body().clone()));
+            }
+        })
         .with_background_color((12, 13, 16, 255))
         .with_navigation_handler(|next| {
             next.starts_with("http://127.0.0.1:")
@@ -178,6 +193,15 @@ fn main() -> wry::Result<()> {
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
+            Event::UserEvent(DesktopEvent::WindowAction(action)) => {
+                match action.as_str() {
+                    "drag" => { let _ = window.drag_window(); }
+                    "minimize" => window.set_minimized(true),
+                    "maximize" => window.set_maximized(!window.is_maximized()),
+                    "close" => *control_flow = ControlFlow::Exit,
+                    _ => {}
+                }
+            }
             Event::UserEvent(DesktopEvent::Navigate(url)) => {
                 if !loaded {
                     loaded = true;
@@ -185,9 +209,9 @@ fn main() -> wry::Result<()> {
                 }
             }
             Event::UserEvent(DesktopEvent::Error(err)) => {
-                let escaped = err.replace('\'', "\\'").replace('\n', " ");
+                let escaped = serde_json::to_string(&err).unwrap_or_else(|_| "\"Startup failed\"".into());
                 let _ = webview.evaluate_script(&format!(
-                    "document.getElementById('spin').style.display='none';document.getElementById('err').textContent='{escaped}';"
+                    "const s=document.getElementById('spin');if(s)s.style.display='none';const e=document.getElementById('err');if(e)e.textContent={escaped};"
                 ));
             }
             Event::WindowEvent {

@@ -4,6 +4,19 @@ use std::process::Command;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+// Windows GUI processes should not flash a console for background hardware probes.
+fn quiet_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    let mut command = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    }
+    #[cfg(not(windows))]
+    { let _ = &mut command; }
+    command
+}
+
 const GIB: u64 = 1024 * 1024 * 1024;
 const MIB: u64 = 1024 * 1024;
 
@@ -107,13 +120,13 @@ pub fn scan_system_hardware(bin_dir: Option<&Path>, models_dir: Option<&Path>) -
     #[cfg(target_os = "macos")]
     {
         let _ = models_dir;
-        if let Ok(out) = Command::new("sysctl").args(["-n", "hw.memsize"]).output()
+        if let Ok(out) = quiet_command("sysctl").args(["-n", "hw.memsize"]).output()
             && let Ok(bytes) = String::from_utf8_lossy(&out.stdout).trim().parse::<u64>()
         {
             ram_total_bytes = bytes;
             ram_available_bytes = (bytes * 70) / 100;
         }
-        if let Ok(out) = Command::new("sysctl")
+        if let Ok(out) = quiet_command("sysctl")
             .args(["-n", "machdep.cpu.brand_string"])
             .output()
         {
@@ -177,7 +190,7 @@ pub fn scan_system_hardware(bin_dir: Option<&Path>, models_dir: Option<&Path>) -
 }
 
 fn detect_nvidia_gpus() -> Vec<GpuInfo> {
-    let Ok(out) = Command::new("nvidia-smi")
+    let Ok(out) = quiet_command("nvidia-smi")
         .args([
             "--query-gpu=name,memory.total,memory.free",
             "--format=csv,noheader,nounits",
@@ -235,7 +248,7 @@ fn probe_windows_cim(models_dir: Option<&Path>) -> Option<WinProbe> {
          @{{ cpu=$cpu; ram_total_kb=[int64]$os.TotalVisibleMemorySize; ram_free_kb=[int64]$os.FreePhysicalMemory; disk_free=[int64]$disk; gpus=$gpus }} | ConvertTo-Json -Compress"
     );
 
-    let out = Command::new("powershell")
+    let out = quiet_command("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command", &ps])
         .output()
         .ok()?;
@@ -299,10 +312,10 @@ pub fn detect_local_runtimes(bin_dir: Option<&Path>) -> Vec<String> {
     let has_local_llama = bin_dir
         .map(|d| d.join(llama_bin).is_file())
         .unwrap_or(false);
-    if has_local_llama || Command::new(llama_bin).arg("--version").output().is_ok() {
+    if has_local_llama || quiet_command(llama_bin).arg("--version").output().is_ok() {
         found.push("llama-server".into());
     }
-    if Command::new("ollama").arg("--version").output().is_ok() {
+    if quiet_command("ollama").arg("--version").output().is_ok() {
         found.push("ollama".into());
     }
     found

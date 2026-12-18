@@ -391,11 +391,14 @@ async fn post_chat(
     let session = guard.as_mut().expect("session initialized");
     match session.run_turn(input.prompt).await {
         Ok(outcome) => (StatusCode::OK, Json(json!(outcome))).into_response(),
-        Err(e) => (
-            StatusCode::BAD_GATEWAY,
-            Json(json!({ "error": e.to_string() })),
-        )
-            .into_response(),
+        Err(e) => {
+            let message = e.to_string();
+            let recorded = ctx.worklog.append_chat_turn(&session.session_id, "assistant", &message, "error").is_ok();
+            (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": message, "recorded": recorded })),
+            ).into_response()
+        }
     }
 }
 
@@ -463,6 +466,7 @@ async fn post_approve(
     State(state): State<Arc<AppState>>,
     Json(input): Json<ApproveInput>,
 ) -> impl IntoResponse {
+    let ctx = state.ws.read().await.clone();
     let mut guard = state.session.lock().await;
     let Some(session) = guard.as_mut() else {
         return (
@@ -473,11 +477,14 @@ async fn post_approve(
     };
     match session.resolve_approval(input.approved).await {
         Ok(outcome) => (StatusCode::OK, Json(json!(outcome))).into_response(),
-        Err(e) => (
-            StatusCode::BAD_GATEWAY,
-            Json(json!({ "error": e.to_string() })),
-        )
-            .into_response(),
+        Err(e) => {
+            let message = e.to_string();
+            let recorded = ctx.worklog.append_chat_turn(&session.session_id, "assistant", &message, "error").is_ok();
+            (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": message, "recorded": recorded })),
+            ).into_response()
+        }
     }
 }
 
